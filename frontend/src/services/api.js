@@ -1,4 +1,4 @@
-import { fetchAuthSession, signOut } from 'aws-amplify/auth';
+import { fetchAuthSession } from 'aws-amplify/auth';
 import * as mockApi from './mockApi.js';
 
 export class ApiError extends Error {
@@ -10,6 +10,14 @@ const API_URL = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '');
 let unauthorizedHandler = () => { window.location.assign('/auth'); };
 export function setUnauthorizedHandler(handler) { unauthorizedHandler = handler; }
 
+async function sendRequest(path, method, body, idToken) {
+  return fetch(`${API_URL}${path}`, {
+    method,
+    headers: { ...(body === undefined ? {} : { 'Content-Type': 'application/json' }), ...(idToken ? { Authorization: `Bearer ${idToken}` } : {}) },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+}
+
 async function request(path, { method = 'GET', body } = {}) {
   if (USE_MOCK) {
     const mockFn = mockApi[path];
@@ -19,15 +27,21 @@ async function request(path, { method = 'GET', body } = {}) {
   if (!API_URL) throw new Error('VITE_API_URL is not configured.');
   const session = await fetchAuthSession();
   const idToken = session.tokens?.idToken?.toString();
-  const response = await fetch(`${API_URL}${path}`, {
-    method,
-    headers: { ...(body === undefined ? {} : { 'Content-Type': 'application/json' }), ...(idToken ? { Authorization: `Bearer ${idToken}` } : {}) },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  });
+  let response = await sendRequest(path, method, body, idToken);
   if (response.status === 401) {
-    await signOut().catch(() => {});
-    unauthorizedHandler();
-    throw new ApiError(401, 'UNAUTHORIZED', 'Your session expired. Please sign in again.');
+    // A just-refreshed or rotated JWT can be rejected transiently; retry once with Cognito's latest token.
+    try {
+      const refreshedToken = (await fetchAuthSession({ forceRefresh: true })).tokens?.idToken?.toString();
+      if (refreshedToken) response = await sendRequest(path, method, body, refreshedToken);
+    } catch {
+      // Preserve the original 401 and let the caller show the API error.
+    }
+  }
+  if (response.status === 401) {
+    if (!idToken) unauthorizedHandler();
+    throw new ApiError(401, 'UNAUTHORIZED', idToken
+      ? 'The API rejected your sign-in token. Your browser session was kept; try again, or sign out and back in if this continues.'
+      : 'Your sign-in session is missing. Please sign in again.');
   }
   let payload;
   try { payload = await response.json(); } catch { payload = null; }
