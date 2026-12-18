@@ -80,6 +80,10 @@ cd backend
 37 passed in 4.20s
 ```
 
+### Full M0 suite after compatibility fixes
+
+PR #5 includes fixes found when the newer helper/API tests were added. GitHub Actions on commit `4e81bcb` passed the complete backend test job. The local `.venv` on the project owner's machine references a missing Python 3.12 installation, so the GitHub Actions result is the current verification. [See PR #5](https://github.com/vikramkumar988/WarmWish/pull/5).
+
 Command:
 
 ```text
