@@ -97,7 +97,6 @@ def test_lazy_dispatch_and_handler_exception_hides_secrets(monkeypatch, capsys):
     created = lambda_handler(event, None)
     assert created["statusCode"] == 201
     assert json.loads(created["body"])["data"]["sub"] == "user-1"
-    assert created["headers"]["Access-Control-Allow-Origin"] == "http://localhost:5173"
     assert SECRET not in capsys.readouterr().out
 
     monkeypatch.setitem(ROUTES, "POST /groups", "tests.api.doubles:explode")
@@ -131,30 +130,9 @@ def test_handler_api_error_uses_envelope(monkeypatch, capsys):
     assert json.loads(capsys.readouterr().out)["status"] == 409
 
 
-def test_options_preflight_skips_jwt_and_rejects_foreign_origin(capsys):
-    event = {
-        "routeKey": "OPTIONS /groups",
-        "headers": {"origin": "http://localhost:5173", "access-control-request-method": "POST"},
-        "requestContext": {"requestId": "pre-1", "http": {"method": "OPTIONS", "path": "/groups"}},
-        "body": json.dumps({"inviteCode": SECRET, "wishlist": [WISHLIST]}),
-    }
-    response = lambda_handler(event, None)
-    assert response["statusCode"] == 204
-    assert response["headers"]["Access-Control-Allow-Origin"] == "http://localhost:5173"
-    assert response["headers"]["Access-Control-Allow-Methods"] == "GET,POST,PUT,OPTIONS"
-    assert response["headers"]["Access-Control-Allow-Headers"] == "Authorization,Content-Type"
-    assert response["body"] == ""
-    logged = capsys.readouterr().out
-    assert SECRET not in logged
-    assert WISHLIST not in logged
-    assert json.loads(logged)["status"] == 204
-
-    foreign = dict(event)
-    foreign["headers"] = {"origin": "https://evil.example"}
-    foreign["requestContext"] = {"requestId": "pre-2", "http": {"method": "OPTIONS", "path": "/groups"}}
-    blocked = lambda_handler(foreign, None)
-    assert blocked["statusCode"] == 204
-    assert "Access-Control-Allow-Origin" not in blocked["headers"]
+def test_options_preflight_is_left_to_api_gateway():
+    # INTERFACES.md and D-37 specify that API Gateway handles CORS OPTIONS requests.
+    assert not any(route.startswith("OPTIONS ") for route in ROUTES)
 
 
 def test_missing_jwt_on_a_real_route_is_401(capsys):

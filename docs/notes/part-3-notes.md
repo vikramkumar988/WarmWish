@@ -56,3 +56,16 @@ Checked on this machine on 2026-12-18:
 ### What the other parts need
 
 Nothing from P3-02 except: do not deploy, and do not create AWS resources. Profile name will be `warmwish`. Region will be `ap-south-1`. `VITE_*` values do not exist until P3-07.
+
+## P3-03 — CI
+
+**Status:** workflow prepared; waiting for a green GitHub Actions run on the pull request.
+
+- `.github/workflows/ci.yml` runs the backend pytest suite, frontend `npm ci`/build/lint, Gitleaks, and the `Scan(` / `dangerouslySetInnerHTML` source checks on pull requests to `main` and pushes to `main`.
+- Local frontend verification passed after `npm ci`: `npm run lint` and `npm run build`; npm reported zero vulnerabilities.
+- Local `git diff --check` passed and the two forbidden-source searches returned no matches.
+- The backend test run previously reached 51 passed / 1 failed; the remaining generic 500 error message was corrected. The local Python 3.12 installation referenced by `backend/.venv` has since disappeared, so the final backend suite needs confirmation from GitHub Actions before this task can be marked complete.
+
+## P3-04 implementation note
+
+`docs/INTERFACES.md` currently says GSI1 `INCLUDE` projection contains `groupId` and `memberStatus`, while `groupId` is already a Members table key and is projected automatically by DynamoDB. The moto fixture now lists only `memberStatus` as a non-key attribute. Use the valid DynamoDB projection in the SAM template and align the interface text before deployment.

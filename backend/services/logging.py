@@ -17,7 +17,8 @@ class _StdoutHandler(logging.Handler):
 
 _logger = logging.getLogger("warmwish")
 _logger.setLevel(logging.INFO)
-if not _logger.handlers and not logging.getLogger().handlers:
+_logger.propagate = False
+if not any(isinstance(handler, _StdoutHandler) for handler in _logger.handlers):
     _handler = _StdoutHandler()
     _handler.setFormatter(logging.Formatter("%(message)s"))
     _logger.addHandler(_handler)

@@ -6,7 +6,7 @@ const mockMode = import.meta.env.VITE_USE_MOCK !== 'false';
 let configured = false;
 function configure() {
   if (configured || mockMode) return;
-  const { VITE_COGNITO_USER_POOL_ID, VITE_COGNITO_CLIENT_ID, VITE_AWS_REGION = 'ap-south-1' } = import.meta.env;
+  const { VITE_COGNITO_USER_POOL_ID, VITE_COGNITO_CLIENT_ID } = import.meta.env;
   if (!VITE_COGNITO_USER_POOL_ID || !VITE_COGNITO_CLIENT_ID) throw new Error('Cognito is not configured yet. Add the User Pool ID and App Client ID to frontend/.env.local.');
   Amplify.configure({ Auth: { Cognito: { userPoolId: VITE_COGNITO_USER_POOL_ID, userPoolClientId: VITE_COGNITO_CLIENT_ID, loginWith: { email: true } } } });
   configured = true;

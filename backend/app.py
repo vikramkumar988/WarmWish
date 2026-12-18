@@ -8,9 +8,10 @@ from decimal import Decimal
 import importlib
 import json
 import logging
-import os
 import time
 from typing import Any, Callable, Mapping
+from services.errors import ApiError
+from services.logging import log_event
 
 _logger = logging.getLogger("warmwish")
 if not _logger.handlers:
@@ -24,23 +25,6 @@ _logger.propagate = False
 # ---------------------------------------------------------------------------
 # Errors
 # ---------------------------------------------------------------------------
-
-
-class ApiError(Exception):
-    """Domain/HTTP error mapped to the standard WarmWish error envelope."""
-
-    def __init__(
-        self,
-        status: int,
-        code: str,
-        message: str,
-        details: dict[str, Any] | None = None,
-    ) -> None:
-        super().__init__(message)
-        self.status = status
-        self.code = code
-        self.message = message
-        self.details = details
 
 
 # ---------------------------------------------------------------------------
@@ -84,25 +68,10 @@ def resolve_handler(route_key: str) -> Callable[[RequestContext], dict[str, Any]
 
 
 # ---------------------------------------------------------------------------
-# Response & CORS Helpers
+# Response helpers
 # ---------------------------------------------------------------------------
 
-_ALLOWED_METHODS = "GET,POST,PUT,DELETE,OPTIONS"
-_ALLOWED_HEADERS = "Authorization,Content-Type,X-Request-Id"
-
-
-def _cors_headers(origin: str | None = None) -> dict[str, str]:
-    configured = os.environ.get("CORS_ALLOW_ORIGIN", "*")
-    allow_origin = configured if configured == "*" or not origin else configured
-    headers = {
-        "Access-Control-Allow-Origin": allow_origin,
-        "Access-Control-Allow-Methods": _ALLOWED_METHODS,
-        "Access-Control-Allow-Headers": _ALLOWED_HEADERS,
-        "Access-Control-Max-Age": "300",
-    }
-    if allow_origin != "*":
-        headers["Vary"] = "Origin"
-    return headers
+# API Gateway owns CORS configuration (D-37); Lambda must not add a wildcard.
 
 
 def _json_default(value: Any) -> Any:
@@ -117,13 +86,9 @@ def _json_dumps(payload: Any) -> str:
 
 def ok(data: dict[str, Any], status: int = 200) -> dict[str, Any]:
     """Build a Lambda proxy success response using the standard envelope."""
-    headers = {
-        "Content-Type": "application/json",
-        **_cors_headers(),
-    }
     return {
         "statusCode": status,
-        "headers": headers,
+        "headers": {"Content-Type": "application/json"},
         "body": _json_dumps({"data": data}),
     }
 
@@ -138,23 +103,10 @@ def error_response(err: ApiError, request_id: str) -> dict[str, Any]:
     if err.details is not None:
         error_body["details"] = err.details
 
-    headers = {
-        "Content-Type": "application/json",
-        **_cors_headers(),
-    }
     return {
         "statusCode": err.status,
-        "headers": headers,
+        "headers": {"Content-Type": "application/json"},
         "body": _json_dumps({"error": error_body}),
-    }
-
-
-def preflight_response(origin: str | None = None) -> dict[str, Any]:
-    """Build a CORS preflight response for OPTIONS requests."""
-    return {
-        "statusCode": 204,
-        "headers": _cors_headers(origin),
-        "body": "",
     }
 
 
@@ -213,33 +165,6 @@ def _extract_request_id(event: Mapping[str, Any], context: Any) -> str:
     if isinstance(aws_req_id, str) and aws_req_id:
         return aws_req_id
     return "unknown"
-
-
-def _extract_http_method(event: Mapping[str, Any]) -> str:
-    request_context = event.get("requestContext")
-    if isinstance(request_context, Mapping):
-        http_info = request_context.get("http")
-        if isinstance(http_info, Mapping):
-            method = http_info.get("method")
-            if isinstance(method, str) and method:
-                return method.upper()
-    method = event.get("httpMethod")
-    if isinstance(method, str) and method:
-        return method.upper()
-    route_key = event.get("routeKey")
-    if isinstance(route_key, str) and " " in route_key:
-        return route_key.split(" ", 1)[0].upper()
-    return ""
-
-
-def _extract_origin(event: Mapping[str, Any]) -> str | None:
-    headers = event.get("headers")
-    if not isinstance(headers, Mapping):
-        return None
-    for key, value in headers.items():
-        if isinstance(key, str) and key.lower() == "origin" and isinstance(value, str):
-            return value
-    return None
 
 
 def _parse_body(event: Mapping[str, Any]) -> dict[str, Any]:
@@ -312,15 +237,13 @@ def _log_event(
     duration_ms: int,
     error_code: str | None = None,
 ) -> None:
-    record: dict[str, Any] = {
-        "requestId": request_id,
-        "routeKey": route_key,
-        "status": status,
-        "durationMs": duration_ms,
-    }
-    if error_code is not None:
-        record["errorCode"] = error_code
-    _logger.info(_json_dumps(record))
+    log_event(
+        request_id=request_id,
+        route_key=route_key,
+        status=status,
+        duration_ms=duration_ms,
+        error_code=error_code,
+    )
 
 
 def lambda_handler(event: dict[str, Any], context: Any = None) -> dict[str, Any]:
@@ -330,16 +253,11 @@ def lambda_handler(event: dict[str, Any], context: Any = None) -> dict[str, Any]
     request_id = _extract_request_id(safe_event, context)
     raw_route_key = safe_event.get("routeKey")
     route_key = raw_route_key if isinstance(raw_route_key, str) and raw_route_key else "UNKNOWN"
-    method = _extract_http_method(safe_event)
 
     status = 500
     error_code: str | None = None
 
     try:
-        if method == "OPTIONS":
-            status = 204
-            return preflight_response(_extract_origin(safe_event))
-
         ctx = build_request_context(safe_event, context)
         handler = resolve_handler(ctx.route_key)
         response = handler(ctx)
@@ -353,7 +271,7 @@ def lambda_handler(event: dict[str, Any], context: Any = None) -> dict[str, Any]
         status = 500
         error_code = "INTERNAL_ERROR"
         return error_response(
-            ApiError(500, "INTERNAL_ERROR", "An internal error occurred"),
+            ApiError(500, "INTERNAL_ERROR", "Something went wrong"),
             request_id,
         )
     finally:

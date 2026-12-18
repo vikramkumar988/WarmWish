@@ -8,6 +8,8 @@ import secrets
 
 from services.constants import CROCKFORD_BASE32_ALPHABET, INVITE_CODE_LENGTH
 
+CROCKFORD_ALPHABET = CROCKFORD_BASE32_ALPHABET
+
 try:
     from services.errors import ApiError  # type: ignore[import-not-found]
 except ImportError:
@@ -72,3 +74,8 @@ def create_invite_credentials(group_id: str) -> tuple[str, str]:
     token = format_invite_token(group_id, code)
     code_hash = hash_invite_code(group_id, code)
     return token, code_hash
+
+
+def build_invite_token(group_id: str, invite_code: str) -> str:
+    """Return the canonical <groupId>.<CODE> invite token."""
+    return format_invite_token(group_id, invite_code)
