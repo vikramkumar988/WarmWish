@@ -135,7 +135,7 @@ Helper obtains ID tokens with `admin_initiate_auth` (Part 3 enables the admin pa
 Write a short **QA report** (`docs/notes/part-4-notes.md`) with pass/fail, defects by part, and a final regression run before the demo; give Part 3 the numbers/claims for the README "matching engine" and "testing" sections.
 
 ## 10. Tasks (tick here; evidence in `docs/notes/part-4-notes.md`)
-**M0** — [ ] **P4-01** `matching.py` · [ ] **P4-02** matching tests (list in §2)
+**M0** — [x] **P4-01** `matching.py` · [x] **P4-02** matching tests (list in §2)
 **M1** — [ ] **P4-03** `assignments_store.py` + `draw_service.py` helpers (after Part 2's M0 helpers land)
 **M2** — [ ] **P4-04** `POST /draw` · [ ] **P4-05** `GET /integrity` · [ ] **P4-06** `GET /reveal`
 **M3** — [ ] **P4-07** `POST /withdraw` · [ ] **P4-08** rescue list/resolve + complete · [ ] **P4-09** race tests · [ ] **P4-10** privacy/authorization tests
