@@ -167,6 +167,7 @@ htmlcov/
 
 # AWS SAM build output
 .aws-sam/
+samconfig.toml
 
 # Secrets and keys
 *.pem
