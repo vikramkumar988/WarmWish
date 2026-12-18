@@ -1,0 +1,432 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: WarmWish API, Cognito authentication, and DynamoDB storage.
+
+Parameters:
+  Stage:
+    Type: String
+    Default: dev
+    AllowedValues:
+      - dev
+      - prod
+    Description: Deployment stage. Deploy dev before prod.
+  AmplifyOrigin:
+    Type: String
+    Default: ''
+    MaxLength: 255
+    AllowedPattern: '^$|^https://[A-Za-z0-9.-]+$'
+    ConstraintDescription: Leave empty until Amplify exists, or supply its HTTPS origin without a trailing slash.
+
+Conditions:
+  IsProd: !Equals [!Ref Stage, prod]
+  HasAmplifyOrigin: !Not [!Equals [!Ref AmplifyOrigin, '']]
+
+Resources:
+  WarmWishUserPool:
+    Type: AWS::Cognito::UserPool
+    Properties:
+      UserPoolName: !Sub WarmWish-${Stage}
+      UsernameAttributes:
+        - email
+      AutoVerifiedAttributes:
+        - email
+      Policies:
+        PasswordPolicy:
+          MinimumLength: 8
+          RequireLowercase: true
+          RequireNumbers: true
+          RequireSymbols: false
+          RequireUppercase: true
+      Schema:
+        - AttributeDataType: String
+          Mutable: true
+          Name: email
+          Required: true
+        - AttributeDataType: String
+          Mutable: true
+          Name: name
+          Required: true
+      VerificationMessageTemplate:
+        DefaultEmailOption: CONFIRM_WITH_CODE
+        EmailSubject: Verify your WarmWish email
+        EmailMessage: 'Your WarmWish verification code is {####}.'
+      UserPoolTags:
+        Project: WarmWish
+        Stage: !Ref Stage
+
+  WarmWishUserPoolClient:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      ClientName: !Sub WarmWish-${Stage}-web
+      UserPoolId: !Ref WarmWishUserPool
+      GenerateSecret: false
+      ExplicitAuthFlows:
+        - ALLOW_USER_SRP_AUTH
+        - ALLOW_REFRESH_TOKEN_AUTH
+        - ALLOW_ADMIN_USER_PASSWORD_AUTH
+      IdTokenValidity: 1
+      AccessTokenValidity: 1
+      RefreshTokenValidity: 30
+      TokenValidityUnits:
+        IdToken: hours
+        AccessToken: hours
+        RefreshToken: days
+      PreventUserExistenceErrors: ENABLED
+
+  GroupsTable:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: !If [IsProd, Retain, Delete]
+    UpdateReplacePolicy: !If [IsProd, Retain, Delete]
+    Properties:
+      TableName: !If [IsProd, WarmWishGroups, WarmWishGroups-dev]
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: groupId
+          AttributeType: S
+      KeySchema:
+        - AttributeName: groupId
+          KeyType: HASH
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: !If [IsProd, true, false]
+      Tags:
+        - Key: Project
+          Value: WarmWish
+        - Key: Stage
+          Value: !Ref Stage
+
+  MembersTable:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: !If [IsProd, Retain, Delete]
+    UpdateReplacePolicy: !If [IsProd, Retain, Delete]
+    Properties:
+      TableName: !If [IsProd, WarmWishMembers, WarmWishMembers-dev]
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: groupId
+          AttributeType: S
+        - AttributeName: userSub
+          AttributeType: S
+        - AttributeName: GSI1PK
+          AttributeType: S
+        - AttributeName: GSI1SK
+          AttributeType: S
+      KeySchema:
+        - AttributeName: groupId
+          KeyType: HASH
+        - AttributeName: userSub
+          KeyType: RANGE
+      GlobalSecondaryIndexes:
+        - IndexName: GSI1
+          KeySchema:
+            - AttributeName: GSI1PK
+              KeyType: HASH
+            - AttributeName: GSI1SK
+              KeyType: RANGE
+          Projection:
+            ProjectionType: INCLUDE
+            NonKeyAttributes:
+              - memberStatus
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: !If [IsProd, true, false]
+      Tags:
+        - Key: Project
+          Value: WarmWish
+        - Key: Stage
+          Value: !Ref Stage
+
+  AssignmentsTable:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: !If [IsProd, Retain, Delete]
+    UpdateReplacePolicy: !If [IsProd, Retain, Delete]
+    Properties:
+      TableName: !If [IsProd, WarmWishAssignments, WarmWishAssignments-dev]
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: groupId
+          AttributeType: S
+        - AttributeName: giverSub
+          AttributeType: S
+      KeySchema:
+        - AttributeName: groupId
+          KeyType: HASH
+        - AttributeName: giverSub
+          KeyType: RANGE
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: !If [IsProd, true, false]
+      Tags:
+        - Key: Project
+          Value: WarmWish
+        - Key: Stage
+          Value: !Ref Stage
+
+  WarmWishLambdaLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/WarmWish-${Stage}
+      RetentionInDays: 14
+      Tags:
+        - Key: Project
+          Value: WarmWish
+        - Key: Stage
+          Value: !Ref Stage
+
+  WarmWishExecutionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub WarmWish-${Stage}-lambda-role
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service:
+                - lambda.amazonaws.com
+            Action:
+              - sts:AssumeRole
+      Policies:
+        - PolicyName: WarmWishRuntimeLeastPrivilege
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Sid: DynamoDbKeyAndQueryOperations
+                Effect: Allow
+                Action:
+                  - dynamodb:GetItem
+                  - dynamodb:PutItem
+                  - dynamodb:UpdateItem
+                  - dynamodb:DeleteItem
+                  - dynamodb:Query
+                  - dynamodb:BatchGetItem
+                Resource:
+                  - !GetAtt GroupsTable.Arn
+                  - !GetAtt MembersTable.Arn
+                  - !Sub '${MembersTable.Arn}/index/GSI1'
+                  - !GetAtt AssignmentsTable.Arn
+              - Sid: WriteLambdaLogs
+                Effect: Allow
+                Action:
+                  - logs:CreateLogStream
+                  - logs:PutLogEvents
+                Resource: !Sub arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/WarmWish-${Stage}:log-stream:*
+      Tags:
+        - Key: Project
+          Value: WarmWish
+        - Key: Stage
+          Value: !Ref Stage
+
+  WarmWishHttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      Name: !Sub WarmWish-${Stage}
+      StageName: !Ref Stage
+      FailOnWarnings: true
+      DefinitionBody:
+        openapi: 3.0.1
+        info:
+          title: !Sub WarmWish-${Stage}
+          version: '1.0'
+        paths: {}
+      Auth:
+        DefaultAuthorizer: CognitoJwtAuthorizer
+        Authorizers:
+          CognitoJwtAuthorizer:
+            IdentitySource: '$request.header.Authorization'
+            JwtConfiguration:
+              issuer: !Sub https://cognito-idp.${AWS::Region}.amazonaws.com/${WarmWishUserPool}
+              audience:
+                - !Ref WarmWishUserPoolClient
+      CorsConfiguration:
+        AllowOrigins:
+          - http://localhost:5173
+          - !If [HasAmplifyOrigin, !Ref AmplifyOrigin, !Ref AWS::NoValue]
+        AllowHeaders:
+          - Authorization
+          - Content-Type
+        AllowMethods:
+          - GET
+          - POST
+          - PUT
+          - OPTIONS
+      DefaultRouteSettings:
+        ThrottlingBurstLimit: 50
+        ThrottlingRateLimit: 25
+      RouteSettings:
+        'POST /groups/{id}/join':
+          ThrottlingBurstLimit: 10
+          ThrottlingRateLimit: 5
+
+  WarmWishFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub WarmWish-${Stage}
+      CodeUri: ../backend/
+      Handler: app.lambda_handler
+      Runtime: python3.12
+      MemorySize: 256
+      Timeout: 10
+      Role: !GetAtt WarmWishExecutionRole.Arn
+      LoggingConfig:
+        LogFormat: JSON
+        LogGroup: !Ref WarmWishLambdaLogGroup
+      Environment:
+        Variables:
+          GROUPS_TABLE: !Ref GroupsTable
+          MEMBERS_TABLE: !Ref MembersTable
+          ASSIGNMENTS_TABLE: !Ref AssignmentsTable
+          STAGE: !Ref Stage
+      Events:
+        CreateGroup:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref WarmWishHttpApi
+            Path: /groups
+            Method: POST
+        ListGroups:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref WarmWishHttpApi
+            Path: /groups
+            Method: GET
+        GetGroup:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref WarmWishHttpApi
+            Path: /groups/{id}
+            Method: GET
+        JoinGroup:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref WarmWishHttpApi
+            Path: /groups/{id}/join
+            Method: POST
+        ListMembers:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref WarmWishHttpApi
+            Path: /groups/{id}/members
+            Method: GET
+        GetMe:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref WarmWishHttpApi
+            Path: /groups/{id}/me
+            Method: GET
+        UpdateSettings:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref WarmWishHttpApi
+            Path: /groups/{id}/settings
+            Method: PUT
+        RotateInvite:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref WarmWishHttpApi
+            Path: /groups/{id}/invite
+            Method: POST
+        PutWishlist:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref WarmWishHttpApi
+            Path: /groups/{id}/wishlist
+            Method: PUT
+        PutExclusions:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref WarmWishHttpApi
+            Path: /groups/{id}/exclusions
+            Method: PUT
+        PutWish:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref WarmWishHttpApi
+            Path: /groups/{id}/wish
+            Method: PUT
+        GetWishes:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref WarmWishHttpApi
+            Path: /groups/{id}/wishes
+            Method: GET
+        GetKindness:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref WarmWishHttpApi
+            Path: /groups/{id}/kindness
+            Method: GET
+        PostKindness:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref WarmWishHttpApi
+            Path: /groups/{id}/kindness
+            Method: POST
+        Draw:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref WarmWishHttpApi
+            Path: /groups/{id}/draw
+            Method: POST
+        GetIntegrity:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref WarmWishHttpApi
+            Path: /groups/{id}/integrity
+            Method: GET
+        Reveal:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref WarmWishHttpApi
+            Path: /groups/{id}/reveal
+            Method: GET
+        Withdraw:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref WarmWishHttpApi
+            Path: /groups/{id}/withdraw
+            Method: POST
+        ListRescueTasks:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref WarmWishHttpApi
+            Path: /groups/{id}/rescue-tasks
+            Method: GET
+        ResolveRescueTask:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref WarmWishHttpApi
+            Path: /groups/{id}/rescue-tasks/{taskId}/resolve
+            Method: POST
+        CompleteGroup:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref WarmWishHttpApi
+            Path: /groups/{id}/complete
+            Method: POST
+
+Outputs:
+  ApiUrl:
+    Description: Base URL for the HTTP API stage.
+    Value: !Sub https://${WarmWishHttpApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}/${Stage}
+  ApiId:
+    Description: API Gateway HTTP API identifier.
+    Value: !Ref WarmWishHttpApi
+  UserPoolId:
+    Description: Cognito User Pool identifier.
+    Value: !Ref WarmWishUserPool
+  UserPoolClientId:
+    Description: Cognito app client identifier.
+    Value: !Ref WarmWishUserPoolClient
+  GroupsTableName:
+    Description: Groups table name.
+    Value: !Ref GroupsTable
+  MembersTableName:
+    Description: Members table name.
+    Value: !Ref MembersTable
+  AssignmentsTableName:
+    Description: Assignments table name.
+    Value: !Ref AssignmentsTable
+  LambdaFunctionName:
+    Description: Lambda function name.
+    Value: !Ref WarmWishFunction
+  LambdaLogGroupName:
+    Description: Lambda CloudWatch log group name.
+    Value: !Ref WarmWishLambdaLogGroup
