@@ -70,7 +70,7 @@ Nothing from P3-02 except: do not deploy, and do not create AWS resources. Profi
 - After a mock-mode identity and privacy fix, CI passed all three jobs again on commit `182773d`.
 - The expanded local mock smoke flow now covers a forced `DRAW_CONFLICT` and retry, four-user draw/reveal, post-reveal withdrawal, `recipientWithdrawn`, organizer-only rescue tasks, resolution, completion, and withdrawn-member access/rejoin checks. Frontend lint and production build pass.
 - After the P1-03 mock scenarios were completed, the latest CI run passed all three jobs on commit `6dfd1c3`; PR #5 was merged into `main` at `0ec1450`.
-- The M0 implementation tasks are merged. X-01 remains a separate team checkpoint: all four contributors must confirm they read the docs, raised any vetoes, and accepted the ownership table. Do not record X-01 as complete without that confirmation.
+- The M0 implementation tasks are merged. The user confirmed on 2026-12-18 that all four contributors read the docs, raised any vetoes, and accepted the ownership table; X-01 is recorded complete in `task.md`.
 
 ## P3-04 implementation note
 
