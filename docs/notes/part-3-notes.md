@@ -67,7 +67,9 @@ Nothing from P3-02 except: do not deploy, and do not create AWS resources. Profi
 - The backend test run previously reached 51 passed / 1 failed; the remaining generic 500 error message was corrected. The local Python 3.12 installation referenced by `backend/.venv` has since disappeared, so the final backend suite was verified in GitHub Actions.
 - PR #5's first run passed backend tests and frontend build/lint. Gitleaks stopped because it now requires `GITHUB_TOKEN` for pull-request scans; it reported no secret finding. The workflow was updated with the token, required PR permission, full-history checkout, and current Node 24-compatible action versions.
 - The rerun passed all three jobs: Backend tests, Frontend build and lint, and Secret and source checks. [PR #5](https://github.com/vikramkumar988/WarmWish/pull/5).
-- M0 integration is complete after PR #5 is merged to `main`.
+- After a mock-mode identity and privacy fix, CI passed all three jobs again on commit `182773d`.
+- A local mock smoke flow passed: create a group, join as two other identities, switch organizer/member roles, check private member-list fields, draw, and reveal. P1-03 remains in progress because the Part 1 brief also requires explicit `DRAW_CONFLICT`, `recipientWithdrawn`, and rescue-task mock scenarios, which are not yet available.
+- M0 integration is complete only after P1-03's remaining mock scenarios are covered, PR #5 is merged to `main`, and checkpoint X-01 (team doc/ownership agreement) is confirmed.
 
 ## P3-04 implementation note
 
