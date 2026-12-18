@@ -54,7 +54,7 @@ Gates: M0 Foundation · M1 Auth + create/join + deployed skeleton · M2 Core Sec
 | ID | Task | Gate | Depends on | Status |
 |---|---|---|---|---|
 | P3-01 | Public repo, docs, skeleton, `.gitignore`, branch workflow | M0 | – | ☐ |
-| P3-02 | Billing alert, `ap-south-1`, CLI profile, MFA | M0 | – | ☐ |
+| P3-02 | Billing alert, `ap-south-1`, CLI profile, MFA | M0 | – | ✔ |
 | P3-03 | CI (pytest, build, lint, secrets scan) | M0 | P3-01 | ☐ |
 | P3-04 | `template.yaml` (Cognito, 3 tables + GSI, Lambda, HTTP API, IAM, CORS, throttle) | M1 | P3-02 | ☐ |
 | P3-05 | Deploy dev stack, then prod stack | M1 | P3-04 | ☐ |

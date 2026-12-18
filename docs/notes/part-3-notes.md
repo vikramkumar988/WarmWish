@@ -1,0 +1,54 @@
+# Part 3 notes
+
+Evidence for Part 3 tasks. No access keys, passwords, invite codes, or tokens belong in this file.
+
+## AI tools used
+
+- Cursor (Grok) — P3-02 setup script and this note.
+- Codex (OpenAI) — P3-02 setup guidance and verification.
+
+## P3-02 — billing alert, `ap-south-1`, CLI profile, MFA
+
+**Status:** complete. AWS account setup and the local verification script both succeeded on 2026-12-18.
+
+**What this task is (D-58):** a monthly cost budget with an email alert must exist before any WarmWish resource (Cognito, DynamoDB, Lambda, API, Amplify) is created. Region for those resources is `ap-south-1`. Daily CLI use is profile `warmwish`, never the root user.
+
+### Already prepared in the repo
+
+- `scripts/setup_p3_02.py` — writes only `region = ap-south-1` and `output = json` on profile `warmwish` (it does not read or write the credentials file). When the profile can call AWS, it creates budget `warmwish-monthly` (default **$5 USD / month**) and emails at 80% actual, 100% actual, and 100% forecast. The Budgets API is account-global, so that one call uses `us-east-1`. Resources stay in `ap-south-1`.
+
+### Account owner steps (this machine)
+
+1. Install [AWS CLI v2](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html) if `aws --version` fails. Open a new terminal afterwards.
+2. Root user, AWS console: **Security credentials → Assign MFA device** (virtual authenticator). Do not use root for daily work after this.
+3. Create an IAM admin user (or IAM Identity Center user) with its **own** MFA. Create an access key for that user only.
+4. In a terminal, run `aws configure --profile warmwish`. Region: `ap-south-1`. Output: `json`. Keys stay in `~/.aws/credentials` on this machine.
+5. From the repo root:
+
+```text
+python scripts/setup_p3_02.py --email <alert-address>
+```
+
+6. In the billing console, enable **Receive Billing Alerts** and confirm the budget email.
+7. Check:
+
+```text
+aws sts get-caller-identity --profile warmwish --region ap-south-1
+```
+
+Paste the command output here (account id and ARN only — never the keys) and tick P3-02 in `docs/parts/part-3-aws-security-delivery.md` only after that output shows a non-root user.
+
+### Evidence
+
+Checked on this machine on 2026-12-18:
+
+- `aws sts get-caller-identity --profile warmwish --region ap-south-1` succeeded. Account: `710435897169`; caller ARN: `arn:aws:iam::710435897169:user/warmwish-admin` (non-root).
+- The setup script reported root account MFA enabled and one MFA device on IAM user `warmwish-admin`.
+- The `warmwish` CLI profile uses `ap-south-1` and JSON output.
+- `py scripts/setup_p3_02.py --email vikramkr988@gmail.com` created budget `warmwish-monthly`: $5 USD/month; email alerts at 80% actual, 100% actual, and 100% forecast. Budgets API region: `us-east-1`.
+- Account owner confirmed **Billing preferences → CloudWatch billing alerts** enabled in the AWS console.
+- No access keys, secrets, or passwords are recorded here.
+
+### What the other parts need
+
+Nothing from P3-02 except: do not deploy, and do not create AWS resources. Profile name will be `warmwish`. Region will be `ap-south-1`. `VITE_*` values do not exist until P3-07.
