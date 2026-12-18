@@ -97,12 +97,13 @@ The P3-02 guardrails remain: use profile `warmwish` and region `ap-south-1`. The
 
 ## P3-06 — Amplify Hosting
 
-**Status:** the Git-connected Gen 3 app is deployed successfully in `ap-south-1`; SPA fallback and real login verification remain open.
+**Status:** the active Git-connected Gen 3 app is deployed successfully in `ap-south-1`; the owner confirmed login works, and the SPA fallback is verified on the PR preview. Production refresh awaits merge and a successful `main` deployment.
 
 - `amplify.yml` configures classic Amplify Hosting for the `frontend/` monorepo app with `npm ci`, `npm run build`, and `dist`; `scripts/amplify-custom-rules.json` contains its SPA rewrite. The connected Gen 3 app uses the repository-root `amplify.jsonc` with the same build settings and `spa_fallback: /index.html`.
 - Local frontend checks passed: `npm run lint` and `npm run build`.
 - The first connected Gen 3 app in `eu-north-1` had root directory `./` and build command `npm install`; deployment `62sgh1qqbl` failed because the repo root has no `package.json`. The owner created a new app `warmwish-web-ap-south` in `ap-south-1`, with the frontend root/build settings and production deployment `pnd9kjrbwg` succeeded on `main`.
 - Live app URL: `https://warmwish-web-ap-south.amplify.app`. Root returns HTTP 200 with the WarmWish HTML. Before the new config, a direct GET to `/groups` returned HTTP 404. After moving `amplify.jsonc` to the repository root, PR preview deployment `vcmqyhba88` succeeded and both its deployment URL and PR alias return HTTP 200 with `index.html` at `/groups`.
+- The duplicate Gen 3 app `warmwish` in `eu-north-1` was deleted after its preview build failed. Keep `warmwish-web-ap-south` as the repo-connected app; its preview passed.
 - The dev API was redeployed with `AmplifyOrigin=https://warmwish-web-ap-south.amplify.app`. CORS preflight from that origin returns HTTP 204 and includes the exact allowed origin, methods, and authorization/content-type headers.
 - Gen 3 does not consume this repository's `amplify.yml`; it uses the repository-root `amplify.jsonc` and the app's configured build settings. The two configurations are retained so the project supports the connected Gen 3 app and the planned classic Hosting setup. The live production URL will receive the fallback after PR #15 merges and its `main` deployment succeeds; the PR still needs the Part 4 review required for `template.yaml`.
 
