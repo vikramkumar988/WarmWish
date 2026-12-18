@@ -85,7 +85,7 @@ On PR and push to `main`: backend `pip install -r requirements-dev.txt && pytest
 - **Demo script and recording plan** (`docs/demo-script.md`): follow the storyline in `CONTEXT.md` §7 with exact clicks, which accounts, which seed data, fallback clips.
 
 ## 12. Tasks (tick here; evidence in `docs/notes/part-3-notes.md`)
-**M0** — [ ] **P3-01** repo + docs + skeleton + labels · [ ] **P3-02** billing alert, region, MFA, CLI profile · [ ] **P3-03** CI
+**M0** — [x] **P3-01** repo + docs + skeleton + labels · [x] **P3-02** billing alert, region, MFA, CLI profile · [ ] **P3-03** CI
 **M1** — [ ] **P3-04** `template.yaml` · [ ] **P3-05** dev stack (then prod stack) · [ ] **P3-06** Amplify + `amplify.yml` + SPA rewrite · [ ] **P3-07** publish `VITE_*` + test users
 **M2** — [ ] **P3-08** seed script · [ ] **P3-09** smoke test
 **M3** — [ ] **P3-10** security suite · [ ] **P3-11** alarms + Logs Insights query · [ ] **P3-12** *(stretch)* split Lambda into `CoreFunction` (no Assignments access) and `AssignmentsFunction` (draw/reveal/withdraw/complete) from the same code (D-18)
