@@ -92,7 +92,7 @@ The P3-02 guardrails remain: use profile `warmwish` and region `ap-south-1`. The
 - Dev outputs: API URL `https://damuuhwdec.execute-api.ap-south-1.amazonaws.com/dev`; Cognito pool ID `ap-south-1_tPFf1lRIL`; app client ID `56ts0tvai6ui05ti8q1hlhur1i`; region `ap-south-1`.
 - DynamoDB tables: `WarmWishGroups-dev`, `WarmWishMembers-dev`, and `WarmWishAssignments-dev`. Lambda: `WarmWish-dev`. Log group: `/aws/lambda/WarmWish-dev`.
 - The API Gateway HTTP API resource has no explicit SAM `Name` to avoid the CloudFormation transform conflict; the OpenAPI title remains `WarmWish-dev`.
-- A live unauthenticated `GET /groups` returned HTTP `401 Unauthorized`, confirming the dev API endpoint and JWT authorizer are reachable. A valid Cognito login and authenticated `GET /groups` remain pending test-user setup.
+- A live unauthenticated `GET /groups` returned HTTP `401 Unauthorized`, confirming the dev API endpoint and JWT authorizer are reachable. The three Cognito test users are now confirmed; authenticated login and `GET /groups` remain pending the correct Amplify app and its CORS origin.
 - The dev stack was deployed without an Amplify origin, so browser calls from the Amplify site will need the exact origin added through the `AmplifyOrigin` parameter after the correct site is deployed. Production remains for the production-release task after the M3 gate.
 
 ## P3-06 — Amplify Hosting
@@ -106,7 +106,7 @@ The P3-02 guardrails remain: use profile `warmwish` and region `ap-south-1`. The
 
 ## P3-07 — frontend values and test users
 
-**Status:** dev frontend values and three confirmed test users are available; the correct Amplify Hosting URL is still pending.
+**Status:** complete for the published dev frontend values and three confirmed test users. The Amplify URL and end-to-end login check remain pending under P3-06/X-02.
 
 ```text
 VITE_API_URL=https://damuuhwdec.execute-api.ap-south-1.amazonaws.com/dev
