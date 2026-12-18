@@ -7,6 +7,10 @@ Evidence for Part 3 tasks. No access keys, passwords, invite codes, or tokens be
 - Cursor (Grok) — P3-02 setup script and this note.
 - Codex (OpenAI) — P3-02 setup guidance and verification.
 
+## P3-01 — repository, docs, skeleton, labels
+
+**Status:** complete, confirmed by the project owner on 2026-12-18. Repository remote: `https://github.com/vikramkumar988/WarmWish`.
+
 ## P3-02 — billing alert, `ap-south-1`, CLI profile, MFA
 
 **Status:** complete. AWS account setup and the local verification script both succeeded on 2026-12-18.
