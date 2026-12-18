@@ -106,7 +106,7 @@ The P3-02 guardrails remain: use profile `warmwish` and region `ap-south-1`. The
 
 ## P3-07 — frontend values and test users
 
-**Status:** dev frontend values are available and recorded here; Amplify URL and three test users are still pending.
+**Status:** dev frontend values and three confirmed test users are available; the correct Amplify Hosting URL is still pending.
 
 ```text
 VITE_API_URL=https://damuuhwdec.execute-api.ap-south-1.amazonaws.com/dev
@@ -116,7 +116,15 @@ VITE_AWS_REGION=ap-south-1
 VITE_USE_MOCK=false
 ```
 
-These are public frontend configuration values, not credentials. Add them to the correct Amplify app after it is created. Three confirmed test-user email addresses are still needed; passwords must be shared outside Git and this notes file.
+These are public frontend configuration values, not credentials. Add them to the correct Amplify app after it is created.
+
+Confirmed dev test users in Cognito (`ap-south-1_tPFf1lRIL`, status `CONFIRMED`):
+
+- `po22rqpg@gmail.com`
+- `bvshreekeshav@gmail.com`
+- `abhaykrabc1@gmail.com`
+
+Cognito sent each user an invitation email. The emailed password was made permanent immediately for the app's current sign-in flow; no passwords are stored here or in Git. The Amplify URL and authenticated login check are still pending.
 
 ## P3-08/P3-09 — M2 seed and smoke scripts
 
