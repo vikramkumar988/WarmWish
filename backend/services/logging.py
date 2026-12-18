@@ -1,30 +1,47 @@
-"""The only logging path (D-35). One JSON line, five fields, nothing else."""
+"""Structured, privacy-safe JSON logging (D-35)."""
+
+from __future__ import annotations
 
 import json
+import logging
 import sys
+from typing import Any
 
-_MAX_TOKEN = 200
+class _StdoutHandler(logging.Handler):
+    """Emit log lines to the current sys.stdout so test captures always see them."""
+
+    def emit(self, record: logging.LogRecord) -> None:
+        sys.stdout.write(f"{self.format(record)}\n")
+        sys.stdout.flush()
 
 
-def log_event(*, request_id, route_key, status, duration_ms, error_code=None) -> None:
-    """Write one structured log line.
+_logger = logging.getLogger("warmwish")
+_logger.setLevel(logging.INFO)
+if not _logger.handlers and not logging.getLogger().handlers:
+    _handler = _StdoutHandler()
+    _handler.setFormatter(logging.Formatter("%(message)s"))
+    _logger.addHandler(_handler)
 
-    Accepted fields are only request id, route key, status, duration, and an
-    optional error code. Bodies, wishlists, exclusions, invite codes, tokens,
-    and assignments cannot be passed through this signature.
-    """
-    payload = {
-        "requestId": _token(request_id),
-        "routeKey": _token(route_key),
+_ALLOWED_LOG_KEYS = frozenset({"requestId", "routeKey", "status", "durationMs", "errorCode"})
+
+
+def log_event(
+    *,
+    request_id: str,
+    route_key: str,
+    status: int,
+    duration_ms: int | float,
+    error_code: str | None = None,
+) -> None:
+    """Emit one structured JSON log line containing only D-35-approved fields."""
+    payload: dict[str, Any] = {
+        "requestId": str(request_id),
+        "routeKey": str(route_key),
         "status": int(status),
-        "durationMs": int(duration_ms),
+        "durationMs": int(round(duration_ms)),
     }
     if error_code is not None:
-        payload["errorCode"] = _token(error_code)
-    sys.stdout.write(json.dumps(payload, separators=(",", ":"), allow_nan=False) + "\n")
+        payload["errorCode"] = str(error_code)
 
-
-def _token(value) -> str:
-    text = value if isinstance(value, str) else ""
-    text = text.replace("\r", " ").replace("\n", " ")
-    return text[:_MAX_TOKEN]
+    line = json.dumps(payload, separators=(",", ":"), ensure_ascii=True)
+    _logger.info(line)
