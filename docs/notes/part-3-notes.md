@@ -59,7 +59,7 @@ Nothing from P3-02 except: do not deploy, and do not create AWS resources. Profi
 
 ## P3-03 — CI
 
-**Status:** all CI jobs passed on PR #5 (`part-3/p3-03-ci`, commit `4e81bcb`). The PR still needs to be merged to `main`.
+**Status:** all CI jobs passed on PR #5 (`part-3/p3-03-ci`, head `6dfd1c3`); PR #5 is merged into `main` at `0ec1450`.
 
 - `.github/workflows/ci.yml` runs the backend pytest suite, frontend `npm ci`/build/lint, Gitleaks, and the `Scan(` / `dangerouslySetInnerHTML` source checks on pull requests to `main` and pushes to `main`.
 - Local frontend verification passed after `npm ci`: `npm run lint` and `npm run build`; npm reported zero vulnerabilities.
@@ -69,7 +69,8 @@ Nothing from P3-02 except: do not deploy, and do not create AWS resources. Profi
 - The rerun passed all three jobs: Backend tests, Frontend build and lint, and Secret and source checks. [PR #5](https://github.com/vikramkumar988/WarmWish/pull/5).
 - After a mock-mode identity and privacy fix, CI passed all three jobs again on commit `182773d`.
 - The expanded local mock smoke flow now covers a forced `DRAW_CONFLICT` and retry, four-user draw/reveal, post-reveal withdrawal, `recipientWithdrawn`, organizer-only rescue tasks, resolution, completion, and withdrawn-member access/rejoin checks. Frontend lint and production build pass.
-- P1-03's required mock scenarios are implemented and locally verified. PR #5 still needs its latest CI run to pass and the pull request to merge to `main`. X-01 remains a team checkpoint: all four contributors must confirm they read the docs, raised any vetoes, and accepted the ownership table. Do not record X-01 as complete without that confirmation.
+- After the P1-03 mock scenarios were completed, the latest CI run passed all three jobs on commit `6dfd1c3`; PR #5 was merged into `main` at `0ec1450`.
+- The M0 implementation tasks are merged. X-01 remains a separate team checkpoint: all four contributors must confirm they read the docs, raised any vetoes, and accepted the ownership table. Do not record X-01 as complete without that confirmation.
 
 ## P3-04 implementation note
 
