@@ -1,10 +1,10 @@
 const delay = (value, ms = 130) => new Promise(resolve => setTimeout(() => resolve(structuredClone(value)), ms));
 const state = { groups: [], members: new Map(), wishes: new Map(), kindness: new Map(), rescue: new Map(), integrity: new Map(), assignments: new Map() };
-let currentUser = { displayName: 'A winter friend', memberRef: 'mock-member-0001' };
+let currentUser = null;
 const key = (groupId, user = currentUser.memberRef) => `${groupId}:${user}`;
 const get = (groupId) => state.groups.find(group => group.groupId === groupId);
 const memberList = groupId => state.members.get(groupId) ?? [];
-const ownMember = groupId => memberList(groupId).find(member => member.memberRef === currentUser.memberRef);
+const ownMember = groupId => currentUser && memberList(groupId).find(member => member.memberRef === currentUser.memberRef);
 const isOrganizer = groupId => ownMember(groupId)?.isOrganizer ?? false;
 const requireGroup = groupId => {
   const group = get(groupId);
@@ -47,6 +47,8 @@ export async function joinGroup(token, displayName) {
   return delay({ group: { ...group, isOrganizer: false } });
 }
 export async function setMockIdentity({ displayName, memberRef }) { currentUser = { displayName, memberRef }; return delay({ ...currentUser }); }
+export async function getMockIdentity() { return delay(currentUser && { ...currentUser }); }
+export async function clearMockIdentity() { currentUser = null; return delay(null); }
 export async function listMembers(groupId) {
   requireGroup(groupId);
   const members = memberList(groupId).map(member => ({
