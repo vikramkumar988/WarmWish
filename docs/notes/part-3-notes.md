@@ -55,7 +55,7 @@ Checked on this machine on 2026-12-18:
 
 ### What the other parts need
 
-Nothing from P3-02 except: do not deploy, and do not create AWS resources. Profile name will be `warmwish`. Region will be `ap-south-1`. `VITE_*` values do not exist until P3-07.
+The P3-02 guardrails remain: use profile `warmwish` and region `ap-south-1`. The dev stack outputs and public frontend configuration are recorded under P3-05/P3-07. Never record credentials or passwords here.
 
 ## P3-03 — CI
 
@@ -74,17 +74,62 @@ Nothing from P3-02 except: do not deploy, and do not create AWS resources. Profi
 
 ## P3-04 — SAM template
 
-**Status:** complete. The template was merged to `main` in PR #10 after `sam validate --lint`, `sam build`, and CI passed. The user confirmed the affected teammates gave verbal approval for the GSI projection change; that approval was not recorded as comments on issue #9 or as a formal Part 4 PR review.
+**Status:** the original template was merged to `main` in PR #10. A follow-up SAM transform fix is validated and deployed to dev; PR #15 is being updated with the effective fix. The user confirmed the affected teammates gave verbal approval for the GSI projection change; that approval was not recorded as comments on issue #9 or as a formal Part 4 PR review.
 
 - Added `infrastructure/template.yaml` with the Cognito pool/client, three stage-named on-demand DynamoDB tables, a Python 3.12 Lambda, a 14-day log group, scoped IAM, a Cognito JWT-authorized HTTP API, all 21 routes, CORS, and default/join throttles. Production tables enable PITR and are retained on stack deletion; dev tables do not enable PITR.
+- The successful dev deployment omits the SAM `Name` property and keeps the OpenAPI `info.title`. CloudFormation continued rejecting the transform when `Name` remained, even after `info.title` was omitted, so the deployed template and source now use this tested combination.
 - The template projects `memberStatus` as the only GSI1 `NonKeyAttributes` value because DynamoDB automatically projects base-table key attributes. `INTERFACES.md` §10 and the Part 3 brief still list `groupId` as a projected non-key attribute. Contract issue [#9](https://github.com/vikramkumar988/WarmWish/issues/9) tracks the discrepancy; the affected teammates gave verbal approval before merge, but did not record `ack` comments there. The frozen docs still need an approved contract-change PR before they are edited.
-- Validation evidence: AWS SAM CLI `1.175.0`; `sam validate --lint --template-file infrastructure/template.yaml` passed and `sam build --template-file infrastructure/template.yaml` passed with Python `3.12.10`. Python was run from a temporary NuGet build package. The existing `backend/requirements.txt` resolves successfully.
+- Validation evidence: AWS SAM CLI `1.175.0`; `sam validate --lint --template-file infrastructure/template.yaml` and `sam build --template-file infrastructure/template.yaml` passed with Python `3.12.10`. Python was run from a temporary NuGet build package. The existing `backend/requirements.txt` resolves successfully.
 - Merge evidence: [PR #10](https://github.com/vikramkumar988/WarmWish/pull/10) merged to `main` at `22183884be0155aed82b2a4339329d34d740e92e`; all three CI checks passed on the merged head.
 - `samconfig.toml` is ignored to keep guided deployment settings out of Git.
 
+## P3-05 — dev stack
+
+**Status:** dev stack deployed successfully; the production stack remains open.
+
+- CloudFormation stack `warmwish-dev` reached `CREATE_COMPLETE` in `ap-south-1` on 2026-12-18. The failed changesets before it created no WarmWish resources.
+- SAM validation (`sam validate --lint`) and build passed with Python 3.12.10. Deployment required `CAPABILITY_IAM` and `CAPABILITY_NAMED_IAM` because the template creates a named IAM role.
+- Dev outputs: API URL `https://damuuhwdec.execute-api.ap-south-1.amazonaws.com/dev`; Cognito pool ID `ap-south-1_tPFf1lRIL`; app client ID `56ts0tvai6ui05ti8q1hlhur1i`; region `ap-south-1`.
+- DynamoDB tables: `WarmWishGroups-dev`, `WarmWishMembers-dev`, and `WarmWishAssignments-dev`. Lambda: `WarmWish-dev`. Log group: `/aws/lambda/WarmWish-dev`.
+- The API Gateway HTTP API resource has no explicit SAM `Name` to avoid the CloudFormation transform conflict; the OpenAPI title remains `WarmWish-dev`.
+- A live unauthenticated `GET /groups` returned HTTP `401 Unauthorized`, confirming the dev API endpoint and JWT authorizer are reachable. The user has since confirmed Cognito login works from Amplify; a successful authenticated `GET /groups` round trip is the remaining X-02 verification.
+- The dev stack now allows the exact Amplify origin through the `AmplifyOrigin` parameter. Production remains for the production-release task after the M3 gate.
+
 ## P3-06 — Amplify Hosting
 
-**Status:** build configuration and SPA rewrite rule are prepared; the Amplify app cannot yet be connected to GitHub until the account owner authorizes the Amplify GitHub App in AWS.
+**Status:** the active Git-connected Gen 3 app is deployed successfully in `ap-south-1`; the owner confirmed login works, and the SPA fallback is verified on the PR preview. Production refresh awaits merge and a successful `main` deployment.
 
-- Added root `amplify.yml` for the `frontend/` Vite monorepo app and `scripts/amplify-custom-rules.json` for React Router's `index.html` 200 rewrite.
-- No GitHub token is stored in the repository or sent through chat. The AWS console GitHub authorization step is pending.
+- `amplify.yml` configures classic Amplify Hosting for the `frontend/` monorepo app with `npm ci`, `npm run build`, and `dist`; `scripts/amplify-custom-rules.json` contains its SPA rewrite. The connected Gen 3 app uses the repository-root `amplify.jsonc` with the same build settings and `spa_fallback: /index.html`.
+- Local frontend checks passed: `npm run lint` and `npm run build`.
+- The first connected Gen 3 app in `eu-north-1` had root directory `./` and build command `npm install`; deployment `62sgh1qqbl` failed because the repo root has no `package.json`. The owner created a new app `warmwish-web-ap-south` in `ap-south-1`, with the frontend root/build settings and production deployment `pnd9kjrbwg` succeeded on `main`.
+- Live app URL: `https://warmwish-web-ap-south.amplify.app`. Root returns HTTP 200 with the WarmWish HTML. Before the new config, a direct GET to `/groups` returned HTTP 404. After moving `amplify.jsonc` to the repository root, PR preview deployment `vcmqyhba88` succeeded and both its deployment URL and PR alias return HTTP 200 with `index.html` at `/groups`.
+- The duplicate Gen 3 app `warmwish` in `eu-north-1` was deleted after its preview build failed. Keep `warmwish-web-ap-south` as the repo-connected app; its preview passed.
+- A second duplicate Gen 3 app named `warmwish` in `ap-south-1` was also deleted after it continued to emit failed preview checks. The intended app remains `warmwish-web-ap-south`.
+- The dev API was redeployed with `AmplifyOrigin=https://warmwish-web-ap-south.amplify.app`. CORS preflight from that origin returns HTTP 204 and includes the exact allowed origin, methods, and authorization/content-type headers.
+- Gen 3 does not consume this repository's `amplify.yml`; it uses the repository-root `amplify.jsonc` and the app's configured build settings. The two configurations are retained so the project supports the connected Gen 3 app and the planned classic Hosting setup. The live production URL will receive the fallback after PR #15 merges and its `main` deployment succeeds; the PR still needs the Part 4 review required for `template.yaml`.
+
+## P3-07 — frontend values and test users
+
+**Status:** dev frontend values, three confirmed test users, and Amplify URL are published. The user confirmed login works; the authenticated `/groups` request remains to be confirmed under X-02.
+
+```text
+VITE_API_URL=https://damuuhwdec.execute-api.ap-south-1.amazonaws.com/dev
+VITE_COGNITO_USER_POOL_ID=ap-south-1_tPFf1lRIL
+VITE_COGNITO_CLIENT_ID=56ts0tvai6ui05ti8q1hlhur1i
+VITE_AWS_REGION=ap-south-1
+VITE_USE_MOCK=false
+```
+
+These are public frontend configuration values, not credentials. They are configured on the deployed Amplify app.
+
+Confirmed dev test users in Cognito (`ap-south-1_tPFf1lRIL`, status `CONFIRMED`):
+
+- `po22rqpg@gmail.com`
+- `bvshreekeshav@gmail.com`
+- `abhaykrabc1@gmail.com`
+
+Cognito sent each user an invitation email. The emailed password was made permanent immediately for the app's current sign-in flow; no passwords are stored here or in Git. The user confirmed sign-in works at the Amplify URL.
+
+## P3-08/P3-09 — M2 seed and smoke scripts
+
+**Status:** open. P3-08 needs the P2 wishes handler to create the planned seed data; P3-09 depends on the P4 draw/reveal handlers. The current backend checkout does not yet contain those handlers, so these scripts cannot be completed against the full public API flow yet.

@@ -57,11 +57,11 @@ Gates: M0 Foundation · M1 Auth + create/join + deployed skeleton · M2 Core Sec
 | P3-02 | Billing alert, `ap-south-1`, CLI profile, MFA | M0 | – | ✔ |
 | P3-03 | CI (pytest, build, lint, secrets scan) | M0 | P3-01 | ✔ |
 | P3-04 | `template.yaml` (Cognito, 3 tables + GSI, Lambda, HTTP API, IAM, CORS, throttle) | M1 | P3-02 | ✔ |
-| P3-05 | Deploy dev stack, then prod stack | M1 | P3-04 | ☐ |
-| P3-06 | Amplify Hosting + `amplify.yml` + SPA rewrite | M1 | P3-01 | ☐ |
-| P3-07 | Publish `VITE_*` values + test users in notes | M1 | P3-05 | ☐ |
-| P3-08 | Seed script (`--stack` guard, D-57) | M2 | P3-05, P2-06 | ☐ |
-| P3-09 | Smoke-test script | M2 | P4-06 | ☐ |
+| P3-05 | Deploy dev stack (production deploy is P3-13) | M1 | P3-04 | ✔ |
+| P3-06 | Amplify Hosting + `amplify.yml` + SPA rewrite | M1 | P3-01 | ◐ |
+| P3-07 | Publish `VITE_*` values + test users in notes | M1 | P3-05 | ✔ |
+| P3-08 | Seed script (`--stack` guard, D-57) | M2 | P3-05, P2-06 | ⛔ |
+| P3-09 | Smoke-test script | M2 | P4-06 | ⛔ |
 | P3-10 | Security test suite (D-40) | M3 | all endpoints on dev | ☐ |
 | P3-11 | CloudWatch alarms + saved Logs Insights query | M3 | P3-05 | ☐ |
 | P3-12 | Stretch: Lambda split (D-18) | M3 | core verified | ☐ |

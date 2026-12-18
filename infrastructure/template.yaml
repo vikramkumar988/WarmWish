@@ -217,7 +217,6 @@ Resources:
   WarmWishHttpApi:
     Type: AWS::Serverless::HttpApi
     Properties:
-      Name: !Sub WarmWish-${Stage}
       StageName: !Ref Stage
       FailOnWarnings: true
       DefinitionBody:
