@@ -92,23 +92,23 @@ The P3-02 guardrails remain: use profile `warmwish` and region `ap-south-1`. The
 - Dev outputs: API URL `https://damuuhwdec.execute-api.ap-south-1.amazonaws.com/dev`; Cognito pool ID `ap-south-1_tPFf1lRIL`; app client ID `56ts0tvai6ui05ti8q1hlhur1i`; region `ap-south-1`.
 - DynamoDB tables: `WarmWishGroups-dev`, `WarmWishMembers-dev`, and `WarmWishAssignments-dev`. Lambda: `WarmWish-dev`. Log group: `/aws/lambda/WarmWish-dev`.
 - The API Gateway HTTP API resource has no explicit SAM `Name` to avoid the CloudFormation transform conflict; the OpenAPI title remains `WarmWish-dev`.
-- A live unauthenticated `GET /groups` returned HTTP `401 Unauthorized`, confirming the dev API endpoint and JWT authorizer are reachable. The three Cognito test users are now confirmed; authenticated login and `GET /groups` remain pending the correct Amplify app and its CORS origin.
-- The dev stack was deployed without an Amplify origin, so browser calls from the Amplify site will need the exact origin added through the `AmplifyOrigin` parameter after the correct site is deployed. Production remains for the production-release task after the M3 gate.
+- A live unauthenticated `GET /groups` returned HTTP `401 Unauthorized`, confirming the dev API endpoint and JWT authorizer are reachable. The user has since confirmed Cognito login works from Amplify; a successful authenticated `GET /groups` round trip is the remaining X-02 verification.
+- The dev stack now allows the exact Amplify origin through the `AmplifyOrigin` parameter. Production remains for the production-release task after the M3 gate.
 
 ## P3-06 — Amplify Hosting
 
 **Status:** the Git-connected Gen 3 app is deployed successfully in `ap-south-1`; SPA fallback and real login verification remain open.
 
-- `amplify.yml` configures the `frontend/` monorepo app with `npm ci`, `npm run build`, and `dist`; `scripts/amplify-custom-rules.json` contains the SPA rewrite.
+- `amplify.yml` configures classic Amplify Hosting for the `frontend/` monorepo app with `npm ci`, `npm run build`, and `dist`; `scripts/amplify-custom-rules.json` contains its SPA rewrite. The connected Gen 3 app also needs its own `frontend/amplify.jsonc`, which has now been added with the matching build settings and `spa_fallback: /index.html`.
 - Local frontend checks passed: `npm run lint` and `npm run build`.
 - The first connected Gen 3 app in `eu-north-1` had root directory `./` and build command `npm install`; deployment `62sgh1qqbl` failed because the repo root has no `package.json`. The owner created a new app `warmwish-web-ap-south` in `ap-south-1`, with the frontend root/build settings and production deployment `pnd9kjrbwg` succeeded on `main`.
-- Live app URL: `https://warmwish-web-ap-south.amplify.app`. Root returns HTTP 200 with the WarmWish HTML. A direct GET to `/groups` returns HTTP 404, so configure the Gen 3 SPA fallback before relying on deep links or refreshes.
+- Live app URL: `https://warmwish-web-ap-south.amplify.app`. Root returns HTTP 200 with the WarmWish HTML. Before the new config, a direct GET to `/groups` returned HTTP 404. The SPA fallback config is in the P3 PR branch and takes effect after it is merged and deployed; then verify `/groups` refresh.
 - The dev API was redeployed with `AmplifyOrigin=https://warmwish-web-ap-south.amplify.app`. CORS preflight from that origin returns HTTP 204 and includes the exact allowed origin, methods, and authorization/content-type headers.
-- Gen 3 does not consume this repository's `amplify.yml`; it uses the app's configured build settings. A route fallback still needs to be added to the Gen 3 app config and deployed.
+- Gen 3 does not consume this repository's `amplify.yml`; it uses `frontend/amplify.jsonc` and the app's configured build settings. The two configurations are retained so the project supports the connected Gen 3 app and the planned classic Hosting setup.
 
 ## P3-07 — frontend values and test users
 
-**Status:** dev frontend values, three confirmed test users, and Amplify URL are published. The authenticated login round trip remains pending under X-02.
+**Status:** dev frontend values, three confirmed test users, and Amplify URL are published. The user confirmed login works; the authenticated `/groups` request remains to be confirmed under X-02.
 
 ```text
 VITE_API_URL=https://damuuhwdec.execute-api.ap-south-1.amazonaws.com/dev
@@ -118,7 +118,7 @@ VITE_AWS_REGION=ap-south-1
 VITE_USE_MOCK=false
 ```
 
-These are public frontend configuration values, not credentials. Add them to the correct Amplify app after it is created.
+These are public frontend configuration values, not credentials. They are configured on the deployed Amplify app.
 
 Confirmed dev test users in Cognito (`ap-south-1_tPFf1lRIL`, status `CONFIRMED`):
 
@@ -126,7 +126,7 @@ Confirmed dev test users in Cognito (`ap-south-1_tPFf1lRIL`, status `CONFIRMED`)
 - `bvshreekeshav@gmail.com`
 - `abhaykrabc1@gmail.com`
 
-Cognito sent each user an invitation email. The emailed password was made permanent immediately for the app's current sign-in flow; no passwords are stored here or in Git. The Amplify URL and authenticated login check are still pending.
+Cognito sent each user an invitation email. The emailed password was made permanent immediately for the app's current sign-in flow; no passwords are stored here or in Git. The user confirmed sign-in works at the Amplify URL.
 
 ## P3-08/P3-09 — M2 seed and smoke scripts
 
