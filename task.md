@@ -13,11 +13,11 @@ Gates: M0 Foundation · M1 Auth + create/join + deployed skeleton · M2 Core Sec
 | P1-01 | Vite + React + Tailwind + Router + Framer Motion + Lucide + folders | M0 | P3-01 | ✔ |
 | P1-02 | Theme tokens (D-44), layout shell, shared UI components | M0 | P1-01 | ✔ |
 | P1-03 | `api.js` (typed errors, ID token), `mockApi.js`, kindness constants | M0 | P1-01 | ✔ |
-| P1-04 | Cognito auth service, `/auth` page, auth guard | M1 | P3-07 | ☐ |
-| P1-05 | Landing page | M1 | P1-02 | ☐ |
-| P1-06 | Create group page (token shown once) | M1 | P1-03 | ☐ |
-| P1-07 | Join page (`?token=`) | M1 | P1-04 | ☐ |
-| P1-08 | My groups list | M1 | P1-03 | ☐ |
+| P1-04 | Cognito auth service, `/auth` page, auth guard | M1 | P3-07 | ◐ |
+| P1-05 | Landing page | M1 | P1-02 | ✔ |
+| P1-06 | Create group page (token shown once) | M1 | P1-03 | ✔ |
+| P1-07 | Join page (`?token=`) | M1 | P1-04 | ◐ |
+| P1-08 | My groups list | M1 | P1-03 | ✔ |
 | P1-09 | Group dashboard | M2 | P1-08 | ☐ |
 | P1-10 | Wishlist page | M2 | P1-09 | ☐ |
 | P1-11 | Exclusions page (directed, memberRef) | M2 | P1-09 | ☐ |
