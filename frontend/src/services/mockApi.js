@@ -1,11 +1,16 @@
 const delay = (value, ms = 130) => new Promise(resolve => setTimeout(() => resolve(structuredClone(value)), ms));
-const state = { groups: [], members: new Map(), me: new Map(), wishes: new Map(), kindness: new Map(), rescue: new Map(), integrity: new Map(), assignments: new Map() };
+const state = { groups: [], members: new Map(), wishes: new Map(), kindness: new Map(), rescue: new Map(), integrity: new Map(), assignments: new Map() };
 let currentUser = { displayName: 'A winter friend', memberRef: 'mock-member-0001' };
 const key = (groupId, user = currentUser.memberRef) => `${groupId}:${user}`;
 const get = (groupId) => state.groups.find(group => group.groupId === groupId);
-const requireGroup = groupId => { const group = get(groupId); if (!group) throw new ApiError(404, 'NOT_FOUND', 'This group could not be found.'); return group; };
-const isOrganizer = groupId => state.me.get(groupId)?.isOrganizer ?? false;
 const memberList = groupId => state.members.get(groupId) ?? [];
+const ownMember = groupId => memberList(groupId).find(member => member.memberRef === currentUser.memberRef);
+const isOrganizer = groupId => ownMember(groupId)?.isOrganizer ?? false;
+const requireGroup = groupId => {
+  const group = get(groupId);
+  if (!group || !ownMember(groupId)) throw new ApiError(404, 'NOT_FOUND', 'This group could not be found.');
+  return group;
+};
 const newId = () => crypto.randomUUID().replaceAll('-', '').slice(0, 16);
 const now = () => new Date().toISOString();
 
@@ -18,34 +23,53 @@ export async function createGroup({ groupName, budgetMin, budgetMax, displayName
   const inviteToken = `${groupId}.MOCKGIFT42`;
   const me = { memberRef: currentUser.memberRef, displayName, isOrganizer: true, wishlist: [], exclusions: [], winterWish: null };
   const group = { groupId, groupName, budgetMin, budgetMax, status: 'OPEN', drawVersion: 0, revealStartedAt: null, createdAt: now(), isOrganizer: true, memberCount: 1, openRescueTasks: 0 };
-  state.groups.push(group); state.me.set(groupId, me); state.members.set(groupId, [{ ...me, isMe: true, hasWishlist: false, hasExclusions: false }]);
+  state.groups.push(group); state.members.set(groupId, [me]);
   state.wishes.set(groupId, []); state.kindness.set(key(groupId), []); state.rescue.set(groupId, []);
-  return delay({ group, inviteToken });
+  return delay({ group: { ...group }, inviteToken });
 }
 
-export async function listGroups() { return delay({ groups: state.groups.map(({ groupId, groupName, status, isOrganizer }) => ({ groupId, groupName, status, isOrganizer })) }); }
-export async function getGroup(groupId) { const group = requireGroup(groupId); return delay({ ...group }); }
+export async function listGroups() {
+  const groups = state.groups
+    .filter(group => ownMember(group.groupId))
+    .map(({ groupId, groupName, status }) => ({ groupId, groupName, status, isOrganizer: isOrganizer(groupId) }));
+  return delay({ groups });
+}
+export async function getGroup(groupId) { const group = requireGroup(groupId); return delay({ ...group, isOrganizer: isOrganizer(groupId) }); }
 export async function joinGroup(token, displayName) {
   const [groupId, inviteCode, ...rest] = token.split('.');
   const group = get(groupId);
   if (!group || rest.length || inviteCode !== 'MOCKGIFT42') throw new ApiError(404, 'INVALID_INVITE', 'That invite link is invalid or has expired.');
   if (group.status !== 'OPEN') throw new ApiError(409, 'GROUP_NOT_OPEN', 'This group is no longer accepting members.');
-  if (memberList(groupId).some(member => member.isMe)) throw new ApiError(409, 'ALREADY_MEMBER', 'You already joined this group.');
+  if (ownMember(groupId)) throw new ApiError(409, 'ALREADY_MEMBER', 'You already joined this group.');
   if (memberList(groupId).length >= 40) throw new ApiError(409, 'GROUP_FULL', 'This group is full.');
-  currentUser = { displayName, memberRef: `mock-${newId()}` };
   const me = { memberRef: currentUser.memberRef, displayName, isOrganizer: false, wishlist: [], exclusions: [], winterWish: null };
-  state.me.set(groupId, me); state.members.set(groupId, [...memberList(groupId), { ...me, isMe: true, hasWishlist: false, hasExclusions: false }]); group.memberCount++;
-  return delay({ group: { ...group } });
+  state.members.set(groupId, [...memberList(groupId), me]); group.memberCount = memberList(groupId).length;
+  return delay({ group: { ...group, isOrganizer: false } });
 }
 export async function setMockIdentity({ displayName, memberRef }) { currentUser = { displayName, memberRef }; return delay({ ...currentUser }); }
-export async function listMembers(groupId) { requireGroup(groupId); return delay({ members: memberList(groupId) }); }
-export async function getMe(groupId) { requireGroup(groupId); const me = state.me.get(groupId); if (!me) throw new ApiError(404, 'NOT_FOUND', 'This group could not be found.'); return delay({ ...me, wishlist: [...me.wishlist], exclusions: [...me.exclusions], winterWish: me.winterWish && { ...me.winterWish } }); }
-export async function updateSettings(groupId, body) { const group = requireGroup(groupId); if (!isOrganizer(groupId)) throw new ApiError(403, 'FORBIDDEN', 'Only the organizer can change group settings.'); Object.assign(group, body); return delay({ group: { ...group } }); }
+export async function listMembers(groupId) {
+  requireGroup(groupId);
+  const members = memberList(groupId).map(member => ({
+    memberRef: member.memberRef,
+    displayName: member.displayName,
+    isOrganizer: member.isOrganizer,
+    isMe: member.memberRef === currentUser.memberRef,
+    hasWishlist: member.wishlist.length > 0,
+    hasExclusions: member.exclusions.length > 0,
+  }));
+  return delay({ members });
+}
+export async function getMe(groupId) {
+  const me = ownMember(groupId);
+  if (!me) throw new ApiError(404, 'NOT_FOUND', 'This group could not be found.');
+  return delay({ ...me, wishlist: [...me.wishlist], exclusions: [...me.exclusions], winterWish: me.winterWish && { ...me.winterWish } });
+}
+export async function updateSettings(groupId, body) { const group = requireGroup(groupId); if (!isOrganizer(groupId)) throw new ApiError(403, 'FORBIDDEN', 'Only the organizer can change group settings.'); Object.assign(group, body); return delay({ group: { ...group, isOrganizer: true } }); }
 export async function rotateInvite(groupId) { requireGroup(groupId); if (!isOrganizer(groupId)) throw new ApiError(403, 'FORBIDDEN', 'Only the organizer can update invites.'); return delay({ inviteToken: `${groupId}.MOCKGIFT42` }); }
-export async function putWishlist(groupId, items) { const me = state.me.get(groupId); if (!me) throw new ApiError(404, 'NOT_FOUND', 'This group could not be found.'); me.wishlist = [...items]; memberList(groupId).forEach(member => { if (member.isMe) member.hasWishlist = items.length > 0; }); return delay({ wishlist: [...items] }); }
-export async function putExclusions(groupId, excludedMemberRefs) { const me = state.me.get(groupId); if (!me) throw new ApiError(404, 'NOT_FOUND', 'This group could not be found.'); me.exclusions = [...excludedMemberRefs]; memberList(groupId).forEach(member => { if (member.isMe) member.hasExclusions = excludedMemberRefs.length > 0; }); return delay({ exclusions: [...excludedMemberRefs] }); }
+export async function putWishlist(groupId, items) { const me = ownMember(groupId); if (!me) throw new ApiError(404, 'NOT_FOUND', 'This group could not be found.'); me.wishlist = [...items]; return delay({ wishlist: [...items] }); }
+export async function putExclusions(groupId, excludedMemberRefs) { const me = ownMember(groupId); if (!me) throw new ApiError(404, 'NOT_FOUND', 'This group could not be found.'); me.exclusions = [...excludedMemberRefs]; return delay({ exclusions: [...me.exclusions] }); }
 export async function putWish(groupId, body) {
-  const me = state.me.get(groupId); if (!me) throw new ApiError(404, 'NOT_FOUND', 'This group could not be found.');
+  const me = ownMember(groupId); if (!me) throw new ApiError(404, 'NOT_FOUND', 'This group could not be found.');
   if ('text' in body) { me.winterWish = body.text === null ? null : { text: body.text, status: 'OPEN', createdAt: now() }; return delay({ winterWish: me.winterWish && { ...me.winterWish } }); }
   const wish = (state.wishes.get(groupId) ?? []).find(item => item.memberRef === body.memberRef);
   if (!wish) throw new ApiError(404, 'NOT_FOUND', 'That wish could not be found.');
