@@ -97,16 +97,18 @@ The P3-02 guardrails remain: use profile `warmwish` and region `ap-south-1`. The
 
 ## P3-06 — Amplify Hosting
 
-**Status:** repository build configuration and SPA rewrite are ready; the connected AWS app needs correction/recreation in the planned region and hosting product.
+**Status:** the Git-connected Gen 3 app is deployed successfully in `ap-south-1`; SPA fallback and real login verification remain open.
 
 - `amplify.yml` configures the `frontend/` monorepo app with `npm ci`, `npm run build`, and `dist`; `scripts/amplify-custom-rules.json` contains the SPA rewrite.
 - Local frontend checks passed: `npm run lint` and `npm run build`.
-- The connected console app is AWS Amplify Gen3 in `eu-north-1`, with root directory `./` and build command `npm install`. Deployment `62sgh1qqbl` failed because the build ran from the repo root and could not find `package.json` (`ENOENT /tmp/build-agent/.../package.json`). Gen3 does not consume the repository's `amplify.yml`; the project plan calls for Amplify Hosting in `ap-south-1`.
-- No valid Amplify Hosting URL exists yet. Do not add a CORS origin or set the production frontend variables until the correct app has deployed.
+- The first connected Gen 3 app in `eu-north-1` had root directory `./` and build command `npm install`; deployment `62sgh1qqbl` failed because the repo root has no `package.json`. The owner created a new app `warmwish-web-ap-south` in `ap-south-1`, with the frontend root/build settings and production deployment `pnd9kjrbwg` succeeded on `main`.
+- Live app URL: `https://warmwish-web-ap-south.amplify.app`. Root returns HTTP 200 with the WarmWish HTML. A direct GET to `/groups` returns HTTP 404, so configure the Gen 3 SPA fallback before relying on deep links or refreshes.
+- The dev API was redeployed with `AmplifyOrigin=https://warmwish-web-ap-south.amplify.app`. CORS preflight from that origin returns HTTP 204 and includes the exact allowed origin, methods, and authorization/content-type headers.
+- Gen 3 does not consume this repository's `amplify.yml`; it uses the app's configured build settings. A route fallback still needs to be added to the Gen 3 app config and deployed.
 
 ## P3-07 — frontend values and test users
 
-**Status:** complete for the published dev frontend values and three confirmed test users. The Amplify URL and end-to-end login check remain pending under P3-06/X-02.
+**Status:** dev frontend values, three confirmed test users, and Amplify URL are published. The authenticated login round trip remains pending under X-02.
 
 ```text
 VITE_API_URL=https://damuuhwdec.execute-api.ap-south-1.amazonaws.com/dev
