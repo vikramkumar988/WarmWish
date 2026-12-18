@@ -74,8 +74,10 @@ Nothing from P3-02 except: do not deploy, and do not create AWS resources. Profi
 
 ## P3-04 — SAM template
 
-**Status:** template implemented. AWS CloudFormation `validate-template` accepted it in `ap-south-1`. The SAM CLI is not installed in this workspace, so `sam validate --lint` and `sam build` remain to be run before marking P3-04 complete.
+**Status:** template implemented; local SAM validation and build pass. P3-04 remains in review while the GSI contract-change acknowledgments and Part 4 review are pending. Do not deploy until the contract change is acknowledged.
 
 - Added `infrastructure/template.yaml` with the Cognito pool/client, three stage-named on-demand DynamoDB tables, a Python 3.12 Lambda, a 14-day log group, scoped IAM, a Cognito JWT-authorized HTTP API, all 21 routes, CORS, and default/join throttles. Production tables enable PITR and are retained on stack deletion; dev tables do not enable PITR.
 - The template projects `memberStatus` as the only GSI1 `NonKeyAttributes` value because DynamoDB automatically projects base-table key attributes. `INTERFACES.md` §10 and the Part 3 brief still list `groupId` as a projected non-key attribute. Per `AGENT_RULES.md` §5, this contract discrepancy needs a `contract-change` issue and acknowledgments from affected parts before changing those frozen docs or deploying the stack.
+- Validation evidence: AWS SAM CLI `1.175.0`; `sam validate --lint --template-file infrastructure/template.yaml` passed and `sam build --template-file infrastructure/template.yaml` passed with Python `3.12.10`. Python was run from a temporary NuGet build package. The existing `backend/requirements.txt` resolves successfully.
+- Review handoff: [PR #10](https://github.com/vikramkumar988/WarmWish/pull/10) is open and Part 4 review was requested. [Contract issue #9](https://github.com/vikramkumar988/WarmWish/issues/9) requests Part 2 and Part 4 acknowledgment for the GSI projection correction. The issue acknowledgments and PR approval are still pending.
 - `samconfig.toml` is ignored to keep guided deployment settings out of Git.
