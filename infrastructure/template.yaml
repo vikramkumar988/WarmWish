@@ -217,12 +217,12 @@ Resources:
   WarmWishHttpApi:
     Type: AWS::Serverless::HttpApi
     Properties:
-      Name: !Sub WarmWish-${Stage}
       StageName: !Ref Stage
       FailOnWarnings: true
       DefinitionBody:
         openapi: 3.0.1
         info:
+          title: !Sub WarmWish-${Stage}
           version: '1.0'
         paths: {}
       Auth:
