@@ -99,12 +99,12 @@ The P3-02 guardrails remain: use profile `warmwish` and region `ap-south-1`. The
 
 **Status:** the Git-connected Gen 3 app is deployed successfully in `ap-south-1`; SPA fallback and real login verification remain open.
 
-- `amplify.yml` configures classic Amplify Hosting for the `frontend/` monorepo app with `npm ci`, `npm run build`, and `dist`; `scripts/amplify-custom-rules.json` contains its SPA rewrite. The connected Gen 3 app also needs its own `frontend/amplify.jsonc`, which has now been added with the matching build settings and `spa_fallback: /index.html`.
+- `amplify.yml` configures classic Amplify Hosting for the `frontend/` monorepo app with `npm ci`, `npm run build`, and `dist`; `scripts/amplify-custom-rules.json` contains its SPA rewrite. The connected Gen 3 app uses the repository-root `amplify.jsonc` with the same build settings and `spa_fallback: /index.html`.
 - Local frontend checks passed: `npm run lint` and `npm run build`.
 - The first connected Gen 3 app in `eu-north-1` had root directory `./` and build command `npm install`; deployment `62sgh1qqbl` failed because the repo root has no `package.json`. The owner created a new app `warmwish-web-ap-south` in `ap-south-1`, with the frontend root/build settings and production deployment `pnd9kjrbwg` succeeded on `main`.
-- Live app URL: `https://warmwish-web-ap-south.amplify.app`. Root returns HTTP 200 with the WarmWish HTML. Before the new config, a direct GET to `/groups` returned HTTP 404. The SPA fallback config is in the P3 PR branch and takes effect after it is merged and deployed; then verify `/groups` refresh.
+- Live app URL: `https://warmwish-web-ap-south.amplify.app`. Root returns HTTP 200 with the WarmWish HTML. Before the new config, a direct GET to `/groups` returned HTTP 404. The first preview with `frontend/amplify.jsonc` still returned 404 at `/groups`; the config has been moved to the repository root and awaits the next preview verification.
 - The dev API was redeployed with `AmplifyOrigin=https://warmwish-web-ap-south.amplify.app`. CORS preflight from that origin returns HTTP 204 and includes the exact allowed origin, methods, and authorization/content-type headers.
-- Gen 3 does not consume this repository's `amplify.yml`; it uses `frontend/amplify.jsonc` and the app's configured build settings. The two configurations are retained so the project supports the connected Gen 3 app and the planned classic Hosting setup.
+- Gen 3 does not consume this repository's `amplify.yml`; it uses the repository-root `amplify.jsonc` and the app's configured build settings. The two configurations are retained so the project supports the connected Gen 3 app and the planned classic Hosting setup.
 
 ## P3-07 — frontend values and test users
 
