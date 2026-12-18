@@ -102,6 +102,10 @@ Gates: M0 Foundation · M1 Auth + create/join + deployed skeleton · M2 Core Sec
 | X-06 | Production smoke test passes | M4 | P3, P4 |
 | X-07 | Demo rehearsal from a fresh browser | M4 | all |
 
+### Checkpoint records
+
+- [x] **X-01 — M0:** all four contributors confirmed they read the docs, raised any vetoes, and accepted the ownership table (confirmed by the user on 2026-12-18).
+
 ## Cross-cutting acceptance checklist (Part 3 verifies at M4)
 
 - [ ] No route returns a list of assignments; organizer has no special assignment access
