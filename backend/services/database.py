@@ -1,292 +1,182 @@
-"""DynamoDB access. Table names come from the environment. No table scans (D-09, D-38)."""
+"""DynamoDB helpers, serialization, and ID/timestamp utilities (INTERFACES.md §10–§11)."""
 
-import os
-import secrets
+from __future__ import annotations
+
+from collections.abc import Iterable, Mapping
 from datetime import datetime, timezone
 from decimal import Decimal
+import os
+import secrets
+from typing import Any
 
-import boto3
-from botocore.exceptions import ClientError
-
-_ENV_KEYS = {
-    "groups": "GROUPS_TABLE",
-    "members": "MEMBERS_TABLE",
-    "assignments": "ASSIGNMENTS_TABLE",
-}
+_SERIALIZER: Any = None
+_DESERIALIZER: Any = None
 
 
-class ConditionalCheckFailed(Exception):
-    """A single-item condition rejected the write. The message stays generic."""
+def _serializer() -> Any:
+    global _SERIALIZER
+    if _SERIALIZER is None:
+        from boto3.dynamodb.types import TypeSerializer
+
+        _SERIALIZER = TypeSerializer()
+    return _SERIALIZER
 
 
-class TransactionCanceled(Exception):
-    """A transaction was cancelled. `reasons` holds reason codes only, never item data."""
+def _deserializer() -> Any:
+    global _DESERIALIZER
+    if _DESERIALIZER is None:
+        from boto3.dynamodb.types import TypeDeserializer
 
-    def __init__(self, reasons: list[str]):
-        self.reasons = reasons
-        super().__init__("transaction cancelled")
+        _DESERIALIZER = TypeDeserializer()
+    return _DESERIALIZER
 
 
 def table_names() -> dict[str, str]:
-    """Logical keys `groups`, `members`, `assignments` → physical table names."""
-    names: dict[str, str] = {}
-    missing: list[str] = []
-    for logical, env_name in _ENV_KEYS.items():
-        value = os.environ.get(env_name, "").strip()
-        if not value:
-            missing.append(env_name)
-        else:
-            names[logical] = value
-    if missing:
-        raise RuntimeError("Missing table environment variable: " + ", ".join(missing))
-    return names
+    """Return configured DynamoDB table names for groups, members, and assignments."""
+    suffix = "" if os.environ.get("STAGE") == "prod" else "-dev"
+    return {
+        "groups": os.environ.get("GROUPS_TABLE") or f"WarmWishGroups{suffix}",
+        "members": os.environ.get("MEMBERS_TABLE") or f"WarmWishMembers{suffix}",
+        "assignments": os.environ.get("ASSIGNMENTS_TABLE") or f"WarmWishAssignments{suffix}",
+    }
 
 
-def client():
-    """Low-level DynamoDB client. A new client is created per call so tests can mock it."""
-    region = os.environ.get("AWS_REGION") or os.environ.get("AWS_DEFAULT_REGION") or "ap-south-1"
-    return boto3.client("dynamodb", region_name=region)
+def client() -> Any:
+    """Return a low-level boto3 DynamoDB client (supports transactions and moto)."""
+    import boto3
+
+    return boto3.client("dynamodb")
 
 
 def now_iso() -> str:
-    """UTC timestamp `YYYY-MM-DDTHH:MM:SSZ` (D-47)."""
+    """Return current UTC timestamp formatted as YYYY-MM-DDTHH:MM:SSZ."""
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def new_id(prefix: str = "") -> str:
-    """16 hex chars, optionally prefixed. Same width as `groupId`."""
-    return f"{prefix}{secrets.token_hex(8)}"
+    """Generate a random 16-hex-char identifier, optionally prefixed."""
+    token = secrets.token_hex(8)
+    return f"{prefix}{token}" if prefix else token
 
 
-def get_group(group_id: str, consistent: bool = False) -> dict | None:
-    return _get_item("groups", {"groupId": group_id}, consistent=consistent)
-
-
-def get_member(group_id: str, sub: str, consistent: bool = False) -> dict | None:
-    return _get_item("members", {"groupId": group_id, "userSub": sub}, consistent=consistent)
-
-
-def list_members(group_id: str, consistent: bool = False) -> list[dict]:
-    """Every member row for the group (all statuses). Query by partition key, paginated."""
-    return query_items(
-        "members",
-        "groupId = :groupId",
-        {":groupId": group_id},
-        consistent=consistent,
-    )
-
-
-def query_user_memberships(sub: str) -> list[dict]:
-    """Membership index rows for one user. Query on GSI1, never a scan."""
-    return query_items(
-        "members",
-        "GSI1PK = :pk",
-        {":pk": f"USER#{sub}"},
-        index_name="GSI1",
-    )
-
-
-def query_items(
-    table: str,
-    key_condition: str,
-    values: dict,
-    *,
-    index_name: str | None = None,
-    names: dict | None = None,
-    consistent: bool = False,
-) -> list[dict]:
-    """Key-condition query with pagination. Pass `index_name` for a GSI."""
-    if index_name and consistent:
-        raise ValueError("index queries do not support consistent reads")
-    kwargs: dict = {
-        "TableName": table_names()[table],
-        "KeyConditionExpression": key_condition,
-        "ExpressionAttributeValues": {key: serialize_value(value) for key, value in values.items()},
-    }
-    if names:
-        kwargs["ExpressionAttributeNames"] = names
-    if index_name:
-        kwargs["IndexName"] = index_name
-    elif consistent:
-        kwargs["ConsistentRead"] = True
-    items: list[dict] = []
-    while True:
-        response = client().query(**kwargs)
-        items.extend(deserialize_item(raw) for raw in response.get("Items") or [])
-        start_key = response.get("LastEvaluatedKey")
-        if not start_key:
-            return items
-        kwargs["ExclusiveStartKey"] = start_key
-
-
-def put_item(table: str, item: dict, *, condition: str | None = None) -> None:
-    request = {"TableName": table_names()[table], "Item": serialize_item(item)}
-    if condition:
-        request["ConditionExpression"] = condition
-    _call_write(client().put_item, **request)
-
-
-def update_item(
-    table: str,
-    key: dict,
-    update_expression: str,
-    *,
-    condition: str | None = None,
-    names: dict | None = None,
-    values: dict | None = None,
-) -> None:
-    request = {
-        "TableName": table_names()[table],
-        "Key": serialize_item(key),
-        "UpdateExpression": update_expression,
-    }
-    if condition:
-        request["ConditionExpression"] = condition
-    if names:
-        request["ExpressionAttributeNames"] = names
-    if values:
-        request["ExpressionAttributeValues"] = {placeholder: serialize_value(value) for placeholder, value in values.items()}
-    _call_write(client().update_item, **request)
-
-
-def delete_item(table: str, key: dict, *, condition: str | None = None) -> None:
-    request = {"TableName": table_names()[table], "Key": serialize_item(key)}
-    if condition:
-        request["ConditionExpression"] = condition
-    _call_write(client().delete_item, **request)
-
-
-def transact_write(actions: list[dict]) -> None:
-    """Run one TransactWriteItems call.
-
-    Each action is `{"op": "put"|"update"|"delete", "table": "groups"|"members"|"assignments", ...}`.
-    `put` takes `item` and optional `condition`.
-    `update` takes `key`, `update`, and optional `condition`, `names`, `values`.
-    `delete` takes `key` and optional `condition`.
-    Values are plain Python; this function serialises them.
-    """
-    try:
-        client().transact_write_items(TransactItems=[_transact_item(action) for action in actions])
-    except ClientError as exc:
-        if _error_code(exc) == "TransactionCanceledException":
-            raise TransactionCanceled(_cancellation_codes(exc)) from None
-        raise
-
-
-def serialize_item(item: dict) -> dict:
-    return {key: serialize_value(value) for key, value in item.items()}
-
-
-def deserialize_item(item: dict) -> dict:
-    return {key: deserialize_value(value) for key, value in item.items()}
-
-
-def serialize_value(value):
-    if isinstance(value, bool):
-        return {"BOOL": value}
-    if isinstance(value, int):
-        return {"N": str(value)}
+def from_decimal(value: Any) -> Any:
+    """Recursively convert DynamoDB Decimal numbers to int (or float if fractional)."""
     if isinstance(value, Decimal):
-        integral = value.to_integral_value()
-        if value != integral:
-            raise TypeError("only whole numbers can be stored")
-        return {"N": str(int(integral))}
-    if isinstance(value, str):
-        return {"S": value}
-    if value is None:
-        return {"NULL": True}
+        return int(value) if value == int(value) else float(value)
     if isinstance(value, list):
-        return {"L": [serialize_value(item) for item in value]}
+        return [from_decimal(item) for item in value]
+    if isinstance(value, tuple):
+        return [from_decimal(item) for item in value]
+    if isinstance(value, set):
+        return {from_decimal(item) for item in value}
     if isinstance(value, dict):
-        return {"M": serialize_item(value)}
-    raise TypeError("unsupported DynamoDB value")
+        return {k: from_decimal(v) for k, v in value.items()}
+    return value
 
 
-def deserialize_value(value: dict):
-    if "S" in value:
-        return value["S"]
-    if "N" in value:
-        number = Decimal(value["N"])
-        integral = number.to_integral_value()
-        if number != integral:
-            raise TypeError("only whole numbers can be read")
-        return int(integral)
-    if "BOOL" in value:
-        return bool(value["BOOL"])
-    if "NULL" in value:
-        return None
-    if "L" in value:
-        return [deserialize_value(item) for item in value["L"]]
-    if "M" in value:
-        return deserialize_item(value["M"])
-    raise TypeError("unsupported DynamoDB attribute")
+def serialize_value(value: Any) -> dict[str, Any]:
+    """Serialize a Python value into a DynamoDB AttributeValue dict."""
+    return _serializer().serialize(value)
 
 
-def _get_item(table: str, key: dict, *, consistent: bool) -> dict | None:
-    response = client().get_item(
-        TableName=table_names()[table],
-        Key=serialize_item(key),
+def serialize_item(item: Mapping[str, Any]) -> dict[str, dict[str, Any]]:
+    """Serialize a plain Python dict into a DynamoDB low-level item map."""
+    serializer = _serializer()
+    return {key: serializer.serialize(val) for key, val in item.items()}
+
+
+def deserialize_item(item: Mapping[str, Any]) -> dict[str, Any]:
+    """Deserialize a DynamoDB low-level item map into plain Python types."""
+    plain = _deserializer().deserialize({"M": dict(item)})
+    return from_decimal(plain)
+
+
+def get_group(group_id: str, consistent: bool = False) -> dict[str, Any] | None:
+    """Fetch a single Groups item by groupId, or None if not found."""
+    resp = client().get_item(
+        TableName=table_names()["groups"],
+        Key={"groupId": {"S": group_id}},
         ConsistentRead=consistent,
     )
-    raw = response.get("Item")
-    if not raw:
-        return None
-    return deserialize_item(raw)
+    raw = resp.get("Item")
+    return deserialize_item(raw) if raw else None
 
 
-def _transact_item(action: dict) -> dict:
-    op = action.get("op")
-    table_name = table_names()[action["table"]]
-    if op == "put":
-        entry: dict = {"TableName": table_name, "Item": serialize_item(action["item"])}
-        if action.get("condition"):
-            entry["ConditionExpression"] = action["condition"]
-        return {"Put": entry}
-    if op == "update":
-        entry = {
-            "TableName": table_name,
-            "Key": serialize_item(action["key"]),
-            "UpdateExpression": action["update"],
+def get_member(group_id: str, sub: str, consistent: bool = False) -> dict[str, Any] | None:
+    """Fetch a single Members item by (groupId, userSub), or None if not found."""
+    resp = client().get_item(
+        TableName=table_names()["members"],
+        Key={"groupId": {"S": group_id}, "userSub": {"S": sub}},
+        ConsistentRead=consistent,
+    )
+    raw = resp.get("Item")
+    return deserialize_item(raw) if raw else None
+
+
+def list_members(group_id: str, consistent: bool = False) -> list[dict[str, Any]]:
+    """Query all Members items for a group across all statuses (paginated, no Scan)."""
+    ddb = client()
+    members_table = table_names()["members"]
+    members: list[dict[str, Any]] = []
+    kwargs: dict[str, Any] = {
+        "TableName": members_table,
+        "KeyConditionExpression": "groupId = :gid",
+        "ExpressionAttributeValues": {":gid": {"S": group_id}},
+        "ConsistentRead": consistent,
+    }
+    while True:
+        resp = ddb.query(**kwargs)
+        for raw in resp.get("Items", []):
+            members.append(deserialize_item(raw))
+        last_key = resp.get("LastEvaluatedKey")
+        if not last_key:
+            break
+        kwargs["ExclusiveStartKey"] = last_key
+    return members
+
+
+def query_user_memberships(sub: str) -> list[dict[str, Any]]:
+    """Query GSI1 for a user's memberships (GSI1PK = USER#<sub>, paginated, no Scan)."""
+    ddb = client()
+    members_table = table_names()["members"]
+    items: list[dict[str, Any]] = []
+    kwargs: dict[str, Any] = {
+        "TableName": members_table,
+        "IndexName": "GSI1",
+        "KeyConditionExpression": "GSI1PK = :pk",
+        "ExpressionAttributeValues": {":pk": {"S": f"USER#{sub}"}},
+    }
+    while True:
+        resp = ddb.query(**kwargs)
+        for raw in resp.get("Items", []):
+            items.append(deserialize_item(raw))
+        last_key = resp.get("LastEvaluatedKey")
+        if not last_key:
+            break
+        kwargs["ExclusiveStartKey"] = last_key
+    return items
+
+
+def batch_get_groups(group_ids: Iterable[str]) -> dict[str, dict[str, Any]]:
+    """Batch-fetch Groups items by groupId (chunks of 100, handles UnprocessedKeys)."""
+    unique_ids = list(dict.fromkeys(group_ids))
+    if not unique_ids:
+        return {}
+
+    ddb = client()
+    groups_table = table_names()["groups"]
+    results: dict[str, dict[str, Any]] = {}
+
+    for idx in range(0, len(unique_ids), 100):
+        chunk = unique_ids[idx : idx + 100]
+        request_items: dict[str, Any] = {
+            groups_table: {"Keys": [{"groupId": {"S": gid}} for gid in chunk]}
         }
-        if action.get("condition"):
-            entry["ConditionExpression"] = action["condition"]
-        if action.get("names"):
-            entry["ExpressionAttributeNames"] = action["names"]
-        if action.get("values"):
-            entry["ExpressionAttributeValues"] = {
-                placeholder: serialize_value(raw) for placeholder, raw in action["values"].items()
-            }
-        return {"Update": entry}
-    if op == "delete":
-        entry = {"TableName": table_name, "Key": serialize_item(action["key"])}
-        if action.get("condition"):
-            entry["ConditionExpression"] = action["condition"]
-        return {"Delete": entry}
-    raise ValueError("unknown transaction op")
+        while request_items:
+            resp = ddb.batch_get_item(RequestItems=request_items)
+            for raw in resp.get("Responses", {}).get(groups_table, []):
+                item = deserialize_item(raw)
+                results[item["groupId"]] = item
+            request_items = resp.get("UnprocessedKeys") or {}
 
-
-def _call_write(operation, **request) -> None:
-    try:
-        operation(**request)
-    except ClientError as exc:
-        if _error_code(exc) == "ConditionalCheckFailedException":
-            raise ConditionalCheckFailed() from None
-        raise
-
-
-def _error_code(exc: ClientError) -> str:
-    return str(exc.response.get("Error", {}).get("Code", ""))
-
-
-def _cancellation_codes(exc: ClientError) -> list[str]:
-    response = exc.response or {}
-    reasons = response.get("CancellationReasons")
-    if not reasons:
-        reasons = response.get("Error", {}).get("CancellationReasons") or []
-    codes: list[str] = []
-    for reason in reasons:
-        if isinstance(reason, dict):
-            codes.append(str(reason.get("Code") or "None"))
-        else:
-            codes.append("None")
-    return codes
+    return results

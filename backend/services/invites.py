@@ -1,42 +1,74 @@
-"""Invite codes and hashes (D-01, D-46).
+"""Invite token generation, hashing, parsing, and constant-time verification (D-45, D-46)."""
 
-The plaintext code is returned to the caller once. Only the hash is stored.
-"""
+from __future__ import annotations
 
 import hashlib
 import hmac
 import secrets
 
-# Crockford base32 without I, L, O, U.
-CROCKFORD_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
-INVITE_CODE_LENGTH = 10
+from services.constants import CROCKFORD_BASE32_ALPHABET, INVITE_CODE_LENGTH
 
-# Used when the group row is missing so the compare does the same work (D-46).
-_DUMMY_HASH = hashlib.sha256(b"warmwish-missing-invite").hexdigest()
+try:
+    from services.errors import ApiError  # type: ignore[import-not-found]
+except ImportError:
+    try:
+        from app import ApiError
+    except ImportError:
+        from backend.app import ApiError  # type: ignore[import-not-found]
+
+_DUMMY_INVITE_HASH = hashlib.sha256(b"warmwish:dummy-invite-code").hexdigest()
 
 
 def generate_invite_code(length: int = INVITE_CODE_LENGTH) -> str:
-    """Return a Crockford-base32 code. Default length is 10 (~50 bits)."""
-    return "".join(secrets.choice(CROCKFORD_ALPHABET) for _ in range(length))
+    """Generate a cryptographically random Crockford-base32 invite code."""
+    return "".join(secrets.choice(CROCKFORD_BASE32_ALPHABET) for _ in range(length))
 
 
-def build_invite_token(group_id: str, code: str) -> str:
-    """`<groupId>.<CODE>` token shown once at create or rotate."""
-    return f"{group_id}.{code}"
+def format_invite_token(group_id: str, invite_code: str) -> str:
+    """Format an invite token as '<groupId>.<inviteCode>'."""
+    return f"{group_id}.{invite_code}"
 
 
-def hash_invite_code(group_id: str, code: str) -> str:
-    """`sha256(groupId + ':' + CODE)` as hex. This is what DynamoDB stores."""
-    return hashlib.sha256(f"{group_id}:{code}".encode("utf-8")).hexdigest()
+def parse_invite_token(token: str) -> tuple[str, str]:
+    """Split '<groupId>.<inviteCode>' into (group_id, invite_code)."""
+    if not isinstance(token, str) or token.count(".") != 1:
+        raise ApiError(
+            400,
+            "VALIDATION_ERROR",
+            "Invalid invite token",
+            details={"inviteToken": "must be formatted as <groupId>.<inviteCode>"},
+        )
+    group_id, invite_code = token.split(".", 1)
+    if not group_id.strip() or not invite_code.strip():
+        raise ApiError(
+            400,
+            "VALIDATION_ERROR",
+            "Invalid invite token",
+            details={"inviteToken": "groupId and inviteCode must be non-empty"},
+        )
+    return group_id.strip(), invite_code.strip()
 
 
-def verify_invite_code(group_id: str, code: str, stored_hash: str | None) -> bool:
-    """Constant-time check. A missing hash is compared against a dummy, then rejected.
+def hash_invite_code(group_id: str, invite_code: str) -> str:
+    """Compute SHA-256 hex digest of '<groupId>:<inviteCode>'."""
+    return hashlib.sha256(f"{group_id}:{invite_code}".encode("utf-8")).hexdigest()
 
-    Callers must still return the same `INVALID_INVITE` response for every failure.
-    """
-    material = code if isinstance(code, str) else ""
-    digest = hash_invite_code(group_id, material)
-    expected = stored_hash if isinstance(stored_hash, str) and len(stored_hash) == len(digest) else _DUMMY_HASH
-    matched = hmac.compare_digest(digest, expected)
-    return bool(stored_hash) and matched
+
+def verify_invite_code(group_id: str, invite_code: str, expected_hash: str | None) -> bool:
+    """Verify an invite code in constant time, equalizing work when group/hash is missing."""
+    candidate = hash_invite_code(group_id, invite_code)
+    target = (
+        expected_hash
+        if isinstance(expected_hash, str) and len(expected_hash) == len(_DUMMY_INVITE_HASH)
+        else _DUMMY_INVITE_HASH
+    )
+    matches = hmac.compare_digest(candidate, target)
+    return bool(expected_hash) and matches
+
+
+def create_invite_credentials(group_id: str) -> tuple[str, str]:
+    """Generate a new invite token and its SHA-256 storage hash: (inviteToken, inviteCodeHash)."""
+    code = generate_invite_code()
+    token = format_invite_token(group_id, code)
+    code_hash = hash_invite_code(group_id, code)
+    return token, code_hash

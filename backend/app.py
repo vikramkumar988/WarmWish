@@ -1,15 +1,52 @@
-"""Single Lambda entrypoint. Routes are lazy strings so Part 4 is not imported here (D-17)."""
+"""WarmWish AWS Lambda entry point, router, request context, and response helpers."""
 
+from __future__ import annotations
+
+import base64
+from dataclasses import dataclass
+from decimal import Decimal
 import importlib
+import json
+import logging
 import os
 import time
+from typing import Any, Callable, Mapping
 
-from services.context import build_context
-from services.errors import ApiError
-from services.logging import log_event
-from services.responses import error_response
+_logger = logging.getLogger("warmwish")
+if not _logger.handlers:
+    _handler = logging.StreamHandler()
+    _handler.setFormatter(logging.Formatter("%(message)s"))
+    _logger.addHandler(_handler)
+_logger.setLevel(logging.INFO)
+_logger.propagate = False
 
-# routeKey → "module:function". Handlers are imported only when that route is called.
+
+# ---------------------------------------------------------------------------
+# Errors
+# ---------------------------------------------------------------------------
+
+
+class ApiError(Exception):
+    """Domain/HTTP error mapped to the standard WarmWish error envelope."""
+
+    def __init__(
+        self,
+        status: int,
+        code: str,
+        message: str,
+        details: dict[str, Any] | None = None,
+    ) -> None:
+        super().__init__(message)
+        self.status = status
+        self.code = code
+        self.message = message
+        self.details = details
+
+
+# ---------------------------------------------------------------------------
+# Lazy Route Table (docs/INTERFACES.md §12)
+# ---------------------------------------------------------------------------
+
 ROUTES: dict[str, str] = {
     "POST /groups": "handlers.groups:create_group",
     "GET /groups": "handlers.groups:list_groups",
@@ -34,141 +71,297 @@ ROUTES: dict[str, str] = {
     "POST /groups/{id}/complete": "handlers.lifecycle:complete_group",
 }
 
-_DEFAULT_ORIGINS = "http://localhost:5173"
-_ALLOWED_METHODS = "GET,POST,PUT,OPTIONS"
-_ALLOWED_HEADERS = "Authorization,Content-Type"
 
-
-def lambda_handler(event, context):
-    """Dispatch one HTTP API event. Always logs exactly one safe line."""
-    started = time.perf_counter()
-    request_id = _request_id(event, context)
-    route_key = _route_key(event)
-    status = 500
-    error_code = "INTERNAL_ERROR"
-    try:
-        if _method(event) == "OPTIONS":
-            response = _preflight(event)
-        else:
-            ctx = build_context(event if isinstance(event, dict) else {})
-            request_id = ctx.request_id
-            route_key = ctx.route_key
-            handler = _resolve(route_key)
-            if handler is None:
-                raise ApiError(404, "NOT_FOUND", "Not found")
-            response = handler(ctx)
-            if not isinstance(response, dict) or "statusCode" not in response:
-                raise RuntimeError("handler returned an invalid response")
-        response = _with_cors(response, event if isinstance(event, dict) else {})
-        status = int(response["statusCode"])
-        error_code = None
-        return response
-    except ApiError as error:
-        status = error.status
-        error_code = error.code
-        return _with_cors(error_response(error, request_id), event if isinstance(event, dict) else {})
-    except Exception:
-        status = 500
-        error_code = "INTERNAL_ERROR"
-        internal = ApiError(500, "INTERNAL_ERROR", "Something went wrong")
-        return _with_cors(error_response(internal, request_id), event if isinstance(event, dict) else {})
-    finally:
-        duration_ms = int((time.perf_counter() - started) * 1000)
-        log_event(
-            request_id=request_id,
-            route_key=route_key,
-            status=status,
-            duration_ms=duration_ms,
-            error_code=error_code,
-        )
-
-
-def _resolve(route_key: str):
+def resolve_handler(route_key: str) -> Callable[[RequestContext], dict[str, Any]]:
+    """Lazily import and return the handler callable for a routeKey."""
     target = ROUTES.get(route_key)
-    if not target:
-        return None
-    module_name, function_name = target.split(":", 1)
+    if target is None:
+        raise ApiError(404, "NOT_FOUND", "Route not found")
+    module_name, func_name = target.split(":", 1)
     module = importlib.import_module(module_name)
-    return getattr(module, function_name)
+    handler = getattr(module, func_name)
+    return handler
 
 
-def _preflight(event: dict) -> dict:
-    """Browser CORS preflight. No JWT is required, and the request is not logged beyond the route."""
+# ---------------------------------------------------------------------------
+# Response & CORS Helpers
+# ---------------------------------------------------------------------------
+
+_ALLOWED_METHODS = "GET,POST,PUT,DELETE,OPTIONS"
+_ALLOWED_HEADERS = "Authorization,Content-Type,X-Request-Id"
+
+
+def _cors_headers(origin: str | None = None) -> dict[str, str]:
+    configured = os.environ.get("CORS_ALLOW_ORIGIN", "*")
+    allow_origin = configured if configured == "*" or not origin else configured
     headers = {
+        "Access-Control-Allow-Origin": allow_origin,
         "Access-Control-Allow-Methods": _ALLOWED_METHODS,
         "Access-Control-Allow-Headers": _ALLOWED_HEADERS,
-        "Access-Control-Max-Age": "600",
+        "Access-Control-Max-Age": "300",
     }
-    origin = _allowed_origin(event)
-    if origin:
-        headers["Access-Control-Allow-Origin"] = origin
+    if allow_origin != "*":
         headers["Vary"] = "Origin"
-    return {"statusCode": 204, "headers": headers, "body": ""}
+    return headers
 
 
-def _with_cors(response: dict, event: dict) -> dict:
-    headers = dict(response.get("headers") or {})
-    origin = _allowed_origin(event)
-    if origin:
-        headers["Access-Control-Allow-Origin"] = origin
-        headers["Vary"] = "Origin"
-    updated = dict(response)
-    updated["headers"] = headers
-    return updated
+def _json_default(value: Any) -> Any:
+    if isinstance(value, Decimal):
+        return int(value) if value == int(value) else float(value)
+    raise TypeError(f"Object of type {type(value).__name__} is not JSON serializable")
 
 
-def _allowed_origin(event: dict) -> str | None:
-    origin = _header(event, "origin")
-    if not origin or origin == "*":
-        return None
-    if origin in _allowed_origins():
-        return origin
-    return None
+def _json_dumps(payload: Any) -> str:
+    return json.dumps(payload, default=_json_default, separators=(",", ":"))
 
 
-def _allowed_origins() -> set[str]:
-    raw = os.environ.get("CORS_ALLOWED_ORIGINS", _DEFAULT_ORIGINS)
-    return {item.strip() for item in raw.split(",") if item.strip() and item.strip() != "*"}
+def ok(data: dict[str, Any], status: int = 200) -> dict[str, Any]:
+    """Build a Lambda proxy success response using the standard envelope."""
+    headers = {
+        "Content-Type": "application/json",
+        **_cors_headers(),
+    }
+    return {
+        "statusCode": status,
+        "headers": headers,
+        "body": _json_dumps({"data": data}),
+    }
 
 
-def _header(event: dict, name: str) -> str | None:
-    headers = event.get("headers") if isinstance(event, dict) else None
-    if not isinstance(headers, dict):
-        return None
-    for key, value in headers.items():
-        if isinstance(key, str) and key.lower() == name and isinstance(value, str):
-            return value
-    return None
+def error_response(err: ApiError, request_id: str) -> dict[str, Any]:
+    """Build a Lambda proxy error response using the standard envelope."""
+    error_body: dict[str, Any] = {
+        "code": err.code,
+        "message": err.message,
+        "requestId": request_id,
+    }
+    if err.details is not None:
+        error_body["details"] = err.details
+
+    headers = {
+        "Content-Type": "application/json",
+        **_cors_headers(),
+    }
+    return {
+        "statusCode": err.status,
+        "headers": headers,
+        "body": _json_dumps({"error": error_body}),
+    }
 
 
-def _method(event) -> str:
-    if not isinstance(event, dict):
-        return ""
+def preflight_response(origin: str | None = None) -> dict[str, Any]:
+    """Build a CORS preflight response for OPTIONS requests."""
+    return {
+        "statusCode": 204,
+        "headers": _cors_headers(origin),
+        "body": "",
+    }
+
+
+# ---------------------------------------------------------------------------
+# Request Context & Verified JWT `sub` Extraction
+# ---------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class RequestContext:
+    """Normalized request context passed to every route handler."""
+
+    sub: str
+    route_key: str
+    request_id: str
+    path_params: dict[str, str]
+    query: dict[str, str]
+    body: dict[str, Any]
+
+    @property
+    def group_id(self) -> str:
+        value = self.path_params.get("id", "")
+        if not value:
+            raise ApiError(400, "VALIDATION_ERROR", "Missing group id")
+        return value
+
+
+def extract_verified_sub(event: Mapping[str, Any]) -> str:
+    """Extract verified caller `sub` strictly from JWT authorizer claims."""
     request_context = event.get("requestContext")
-    if isinstance(request_context, dict):
-        http = request_context.get("http")
-        if isinstance(http, dict) and isinstance(http.get("method"), str):
-            return http["method"].upper()
+    if not isinstance(request_context, Mapping):
+        raise ApiError(401, "UNAUTHORIZED", "Unauthorized")
+    authorizer = request_context.get("authorizer")
+    if not isinstance(authorizer, Mapping):
+        raise ApiError(401, "UNAUTHORIZED", "Unauthorized")
+    jwt_block = authorizer.get("jwt")
+    if not isinstance(jwt_block, Mapping):
+        raise ApiError(401, "UNAUTHORIZED", "Unauthorized")
+    claims = jwt_block.get("claims")
+    if not isinstance(claims, Mapping):
+        raise ApiError(401, "UNAUTHORIZED", "Unauthorized")
+
+    sub = claims.get("sub")
+    if not isinstance(sub, str) or not sub.strip():
+        raise ApiError(401, "UNAUTHORIZED", "Unauthorized")
+    return sub.strip()
+
+
+def _extract_request_id(event: Mapping[str, Any], context: Any) -> str:
+    request_context = event.get("requestContext")
+    if isinstance(request_context, Mapping):
+        req_id = request_context.get("requestId")
+        if isinstance(req_id, str) and req_id:
+            return req_id
+    aws_req_id = getattr(context, "aws_request_id", None)
+    if isinstance(aws_req_id, str) and aws_req_id:
+        return aws_req_id
+    return "unknown"
+
+
+def _extract_http_method(event: Mapping[str, Any]) -> str:
+    request_context = event.get("requestContext")
+    if isinstance(request_context, Mapping):
+        http_info = request_context.get("http")
+        if isinstance(http_info, Mapping):
+            method = http_info.get("method")
+            if isinstance(method, str) and method:
+                return method.upper()
+    method = event.get("httpMethod")
+    if isinstance(method, str) and method:
+        return method.upper()
     route_key = event.get("routeKey")
     if isinstance(route_key, str) and " " in route_key:
         return route_key.split(" ", 1)[0].upper()
     return ""
 
 
-def _route_key(event) -> str:
-    if isinstance(event, dict) and isinstance(event.get("routeKey"), str):
-        return event["routeKey"]
-    return ""
+def _extract_origin(event: Mapping[str, Any]) -> str | None:
+    headers = event.get("headers")
+    if not isinstance(headers, Mapping):
+        return None
+    for key, value in headers.items():
+        if isinstance(key, str) and key.lower() == "origin" and isinstance(value, str):
+            return value
+    return None
 
 
-def _request_id(event, context) -> str:
-    if isinstance(event, dict):
-        request_context = event.get("requestContext")
-        if isinstance(request_context, dict):
-            request_id = request_context.get("requestId")
-            if isinstance(request_id, str) and request_id.strip():
-                return request_id.strip()
-    aws_request_id = getattr(context, "aws_request_id", None)
-    if isinstance(aws_request_id, str) and aws_request_id.strip():
-        return aws_request_id.strip()
-    return "unknown"
+def _parse_body(event: Mapping[str, Any]) -> dict[str, Any]:
+    raw_body = event.get("body")
+    if raw_body is None:
+        return {}
+    if isinstance(raw_body, dict):
+        return dict(raw_body)
+    if not isinstance(raw_body, str):
+        raise ApiError(400, "VALIDATION_ERROR", "Request body must be a JSON object")
+
+    if event.get("isBase64Encoded"):
+        try:
+            raw_body = base64.b64decode(raw_body).decode("utf-8")
+        except Exception as exc:
+            raise ApiError(400, "VALIDATION_ERROR", "Invalid base64 request body") from exc
+
+    if not raw_body.strip():
+        return {}
+
+    try:
+        parsed = json.loads(raw_body)
+    except json.JSONDecodeError as exc:
+        raise ApiError(400, "VALIDATION_ERROR", "Request body must be valid JSON") from exc
+
+    if not isinstance(parsed, dict):
+        raise ApiError(400, "VALIDATION_ERROR", "Request body must be a JSON object")
+    return parsed
+
+
+def _coerce_str_map(raw: Any) -> dict[str, str]:
+    if not isinstance(raw, Mapping):
+        return {}
+    return {
+        str(k): str(v)
+        for k, v in raw.items()
+        if k is not None and v is not None
+    }
+
+
+def build_request_context(event: Mapping[str, Any], context: Any = None) -> RequestContext:
+    """Build a verified RequestContext from an API Gateway HTTP API v2 event."""
+    sub = extract_verified_sub(event)
+    route_key = event.get("routeKey")
+    route_key_str = route_key if isinstance(route_key, str) else ""
+    request_id = _extract_request_id(event, context)
+    path_params = _coerce_str_map(event.get("pathParameters"))
+    query = _coerce_str_map(event.get("queryStringParameters"))
+    body = _parse_body(event)
+    return RequestContext(
+        sub=sub,
+        route_key=route_key_str,
+        request_id=request_id,
+        path_params=path_params,
+        query=query,
+        body=body,
+    )
+
+
+# ---------------------------------------------------------------------------
+# Logging & Entry Point
+# ---------------------------------------------------------------------------
+
+
+def _log_event(
+    *,
+    request_id: str,
+    route_key: str,
+    status: int,
+    duration_ms: int,
+    error_code: str | None = None,
+) -> None:
+    record: dict[str, Any] = {
+        "requestId": request_id,
+        "routeKey": route_key,
+        "status": status,
+        "durationMs": duration_ms,
+    }
+    if error_code is not None:
+        record["errorCode"] = error_code
+    _logger.info(_json_dumps(record))
+
+
+def lambda_handler(event: dict[str, Any], context: Any = None) -> dict[str, Any]:
+    """AWS Lambda HTTP API v2 entry point."""
+    started = time.monotonic()
+    safe_event: Mapping[str, Any] = event if isinstance(event, Mapping) else {}
+    request_id = _extract_request_id(safe_event, context)
+    raw_route_key = safe_event.get("routeKey")
+    route_key = raw_route_key if isinstance(raw_route_key, str) and raw_route_key else "UNKNOWN"
+    method = _extract_http_method(safe_event)
+
+    status = 500
+    error_code: str | None = None
+
+    try:
+        if method == "OPTIONS":
+            status = 204
+            return preflight_response(_extract_origin(safe_event))
+
+        ctx = build_request_context(safe_event, context)
+        handler = resolve_handler(ctx.route_key)
+        response = handler(ctx)
+        status = int(response.get("statusCode", 200))
+        return response
+    except ApiError as exc:
+        status = exc.status
+        error_code = exc.code
+        return error_response(exc, request_id)
+    except Exception:
+        status = 500
+        error_code = "INTERNAL_ERROR"
+        return error_response(
+            ApiError(500, "INTERNAL_ERROR", "An internal error occurred"),
+            request_id,
+        )
+    finally:
+        duration_ms = int(round((time.monotonic() - started) * 1000))
+        _log_event(
+            request_id=request_id,
+            route_key=route_key,
+            status=status,
+            duration_ms=duration_ms,
+            error_code=error_code,
+        )
