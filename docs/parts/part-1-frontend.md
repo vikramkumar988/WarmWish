@@ -84,11 +84,11 @@ Accessible: labels on inputs, focus states, button text for icon-only controls, 
 - [x] **P1-03** `api.js` (typed errors, token, 401 handling), `mockApi.js`, `constants/kindness.js`, `constants/limits.js`
 
 **M1**
-- [ ] **P1-04** `auth.js` (signUp, confirmSignUp, signIn, signOut, current user, ID token) + `/auth` page + `ProtectedRoute` with return-to
-- [ ] **P1-05** Landing page + snowfall
-- [ ] **P1-06** Create group page (invite token once)
-- [ ] **P1-07** Join page (`?token=`)
-- [ ] **P1-08** My groups list
+- [x] **P1-04** `auth.js` (signUp, confirmSignUp, signIn, signOut, current user, ID token) + `/auth` page + `ProtectedRoute` with return-to
+- [x] **P1-05** Landing page + snowfall
+- [x] **P1-06** Create group page (invite token once)
+- [x] **P1-07** Join page (`?token=`)
+- [x] **P1-08** My groups list
 
 **M2**
 - [ ] **P1-09** Group dashboard (members, status stepper, organizer settings/rotate invite)

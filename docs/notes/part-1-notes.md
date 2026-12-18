@@ -6,7 +6,7 @@
 
 ## P1-01 — scaffold
 
-**Status:** implementation prepared on `part-1/frontend-m0`; production build passes locally.
+**Status:** implementation merged to `main`; production build passes locally.
 
 - Added the Vite + React entry point, Tailwind Vite integration and approved runtime dependencies under `frontend/`.
 - Installed frontend dependencies are available in this workspace; `npm run build` succeeds.
@@ -35,6 +35,14 @@
 - Added sign-up, email confirmation, sign-in and sign-out using `aws-amplify/auth`; configures from `VITE_COGNITO_USER_POOL_ID`, `VITE_COGNITO_CLIENT_ID`, and `VITE_AWS_REGION`.
 - Added landing, groups, create, join, dashboard, wishlist, exclusions, tap-to-reveal, Winter Warmth, and Kindness pages.
 - Dashboard includes status, membership progress, integrity checks, organizer settings, invite rotation, draw, rescue tasks, resolve actions, completion and withdrawal confirmation.
+
+## P1-04 to P1-08 — M1 frontend implementation
+
+**Status:** implementation complete and ready for the dev-stack handoff. Live Cognito/API behavior remains unverified until Part 3 publishes the dev values and stack.
+
+- Code review confirmed the auth service and return-to guard, public landing page, create-group invite-token flow, join page token handling, and authenticated groups list are implemented.
+- On 2026-12-18, `npm run lint` and `npm run build` passed from `frontend/` on the current `main` content.
+- This closes the frontend implementation tasks only. It does not record checkpoint X-02; that still needs the deployed dev stack and a successful login followed by `GET /groups`.
 
 ## Verification
 
