@@ -81,3 +81,10 @@ Nothing from P3-02 except: do not deploy, and do not create AWS resources. Profi
 - Validation evidence: AWS SAM CLI `1.175.0`; `sam validate --lint --template-file infrastructure/template.yaml` passed and `sam build --template-file infrastructure/template.yaml` passed with Python `3.12.10`. Python was run from a temporary NuGet build package. The existing `backend/requirements.txt` resolves successfully.
 - Merge evidence: [PR #10](https://github.com/vikramkumar988/WarmWish/pull/10) merged to `main` at `22183884be0155aed82b2a4339329d34d740e92e`; all three CI checks passed on the merged head.
 - `samconfig.toml` is ignored to keep guided deployment settings out of Git.
+
+## P3-06 — Amplify Hosting
+
+**Status:** build configuration and SPA rewrite rule are prepared; the Amplify app cannot yet be connected to GitHub until the account owner authorizes the Amplify GitHub App in AWS.
+
+- Added root `amplify.yml` for the `frontend/` Vite monorepo app and `scripts/amplify-custom-rules.json` for React Router's `index.html` 200 rewrite.
+- No GitHub token is stored in the repository or sent through chat. The AWS console GitHub authorization step is pending.
