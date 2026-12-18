@@ -5,8 +5,8 @@ from __future__ import annotations
 from typing import Any
 
 from handlers.groups import format_group
-from services import database, invites
-from services.authorization import require_authenticated_sub
+from services import database, invites, refs
+from services.authorization import load_group_access, require_authenticated_sub
 from services.constants import (
     DISPLAY_NAME_MAX,
     DISPLAY_NAME_MIN,
@@ -118,3 +118,33 @@ def join_group(ctx: RequestContext) -> dict[str, Any]:
             )
         }
     )
+
+
+def list_members(ctx: RequestContext) -> dict[str, Any]:
+    """GET /groups/{id}/members — return ACTIVE members with privacy-safe fields only."""
+    access = load_group_access(ctx)
+    group_id = access.group["groupId"]
+    owner_sub = access.group.get("ownerSub")
+    caller_sub = access.member["userSub"]
+
+    active_members = [
+        m
+        for m in database.list_members(group_id)
+        if m.get("memberStatus") == MEMBER_STATUS_ACTIVE
+    ]
+    active_members.sort(
+        key=lambda m: (m.get("joinedAt", ""), refs.member_ref(group_id, m["userSub"]))
+    )
+
+    members_payload = [
+        {
+            "memberRef": refs.member_ref(group_id, m["userSub"]),
+            "displayName": m["displayName"],
+            "isOrganizer": m["userSub"] == owner_sub,
+            "isMe": m["userSub"] == caller_sub,
+            "hasWishlist": bool(m.get("wishlist")),
+            "hasExclusions": bool(m.get("exclusions")),
+        }
+        for m in active_members
+    ]
+    return ok({"members": members_payload})
