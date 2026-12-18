@@ -65,6 +65,7 @@ Nothing from P3-02 except: do not deploy, and do not create AWS resources. Profi
 - Local frontend verification passed after `npm ci`: `npm run lint` and `npm run build`; npm reported zero vulnerabilities.
 - Local `git diff --check` passed and the two forbidden-source searches returned no matches.
 - The backend test run previously reached 51 passed / 1 failed; the remaining generic 500 error message was corrected. The local Python 3.12 installation referenced by `backend/.venv` has since disappeared, so the final backend suite needs confirmation from GitHub Actions before this task can be marked complete.
+- PR #5's first GitHub Actions run passed backend tests and frontend build/lint. The security job stopped because Gitleaks now requires `GITHUB_TOKEN` for pull-request scans; it reported no secret finding. The workflow was updated with the token, required PR permission, full history checkout, and current Node 24-compatible action versions. Await the rerun before marking P3-03 complete.
 
 ## P3-04 implementation note
 
