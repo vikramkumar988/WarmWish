@@ -68,8 +68,8 @@ Nothing from P3-02 except: do not deploy, and do not create AWS resources. Profi
 - PR #5's first run passed backend tests and frontend build/lint. Gitleaks stopped because it now requires `GITHUB_TOKEN` for pull-request scans; it reported no secret finding. The workflow was updated with the token, required PR permission, full-history checkout, and current Node 24-compatible action versions.
 - The rerun passed all three jobs: Backend tests, Frontend build and lint, and Secret and source checks. [PR #5](https://github.com/vikramkumar988/WarmWish/pull/5).
 - After a mock-mode identity and privacy fix, CI passed all three jobs again on commit `182773d`.
-- A local mock smoke flow passed: create a group, join as two other identities, switch organizer/member roles, check private member-list fields, draw, and reveal. P1-03 remains in progress because the Part 1 brief also requires explicit `DRAW_CONFLICT`, `recipientWithdrawn`, and rescue-task mock scenarios, which are not yet available.
-- M0 integration is complete only after P1-03's remaining mock scenarios are covered, PR #5 is merged to `main`, and checkpoint X-01 (team doc/ownership agreement) is confirmed.
+- The expanded local mock smoke flow now covers a forced `DRAW_CONFLICT` and retry, four-user draw/reveal, post-reveal withdrawal, `recipientWithdrawn`, organizer-only rescue tasks, resolution, completion, and withdrawn-member access/rejoin checks. Frontend lint and production build pass.
+- P1-03's required mock scenarios are implemented and locally verified. PR #5 still needs its latest CI run to pass and the pull request to merge to `main`. X-01 remains a team checkpoint: all four contributors must confirm they read the docs, raised any vetoes, and accepted the ownership table. Do not record X-01 as complete without that confirmation.
 
 ## P3-04 implementation note
 

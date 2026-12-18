@@ -20,10 +20,12 @@
 
 ## P1-03 — API client and mock mode
 
-**Status:** implemented with mock mode; real API integration awaits Part 3 environment values and deployed backend routes.
+**Status:** implemented and verified in local mock mode; real API integration awaits Part 3 environment values and deployed backend routes.
 
 - Added typed API errors, contract-aligned route wrappers, Cognito ID-token authorization and sign-out/redirect on any 401.
 - Mock mode is the default unless `VITE_USE_MOCK=false`; mock data stays in memory and resets on reload. Reveal is only invoked through the explicit `reveal()` API method.
+- Mock draw now finds a valid matching under directed exclusions, reports `NO_VALID_MATCHING` when none exists, and exposes an organizer-only development control to arm a one-shot `DRAW_CONFLICT` before retrying the draw.
+- Mock withdrawal follows the documented states: redraw or invalidate before the first reveal; after reveal, keep assignments frozen, create a rescue task containing only the orphaned recipient's name, and return `recipientWithdrawn` to the affected giver. Withdrawn members lose access and cannot rejoin.
 - Added kindness catalog and shared validation limits from the frozen interface contract.
 
 ## P1-04 to P1-16 — app routes and flows
@@ -37,6 +39,8 @@
 ## Verification
 
 - `npm run build` passed: Vite 7.3.8, 2,330 modules, 6.58 seconds.
+- `npm run lint` and `npm run build` passed after completing the M0 mock scenarios.
+- A four-identity mock smoke flow passed: forced `DRAW_CONFLICT`, retry and draw, reveal, post-reveal withdrawal, `recipientWithdrawn`, organizer-only rescue task, resolve, complete, and withdrawn-member access/rejoin checks.
 - `git diff --check` passed.
 - `rg "localStorage|sessionStorage|dangerouslySetInnerHTML" frontend/src` returned no matches.
 - Real Cognito sign-up, multi-user invite, live backend and deployed URL flows remain unverified because Part 3 has not published Cognito/API values (`docs/notes/part-3-notes.md`).
