@@ -1,13 +1,42 @@
 const delay = (value, ms = 130) => new Promise(resolve => setTimeout(() => resolve(structuredClone(value)), ms));
-const state = { groups: [], members: new Map(), me: new Map(), wishes: new Map(), kindness: new Map(), rescue: new Map(), integrity: new Map(), assignments: new Map() };
-let currentUser = { displayName: 'A winter friend', memberRef: 'mock-member-0001' };
+const state = { groups: [], members: new Map(), wishes: new Map(), kindness: new Map(), rescue: new Map(), integrity: new Map(), assignments: new Map(), drawConflicts: new Set(), withdrawnMembers: new Map() };
+let currentUser = null;
 const key = (groupId, user = currentUser.memberRef) => `${groupId}:${user}`;
 const get = (groupId) => state.groups.find(group => group.groupId === groupId);
-const requireGroup = groupId => { const group = get(groupId); if (!group) throw new ApiError(404, 'NOT_FOUND', 'This group could not be found.'); return group; };
-const isOrganizer = groupId => state.me.get(groupId)?.isOrganizer ?? false;
 const memberList = groupId => state.members.get(groupId) ?? [];
+const ownMember = groupId => currentUser && memberList(groupId).find(member => member.memberRef === currentUser.memberRef);
+const isOrganizer = groupId => ownMember(groupId)?.isOrganizer ?? false;
+const requireGroup = groupId => {
+  const group = get(groupId);
+  if (!group || !ownMember(groupId)) throw new ApiError(404, 'NOT_FOUND', 'This group could not be found.');
+  return group;
+};
 const newId = () => crypto.randomUUID().replaceAll('-', '').slice(0, 16);
 const now = () => new Date().toISOString();
+function findMatching(members) {
+  const recipients = new Map();
+  const givers = [...members].sort((a, b) => {
+    const allowed = member => members.filter(candidate => candidate.memberRef !== member.memberRef && !member.exclusions?.includes(candidate.memberRef)).length;
+    return allowed(a) - allowed(b);
+  });
+  function assign(giver, visited) {
+    for (const recipient of members) {
+      if (giver.memberRef === recipient.memberRef || giver.exclusions?.includes(recipient.memberRef) || visited.has(recipient.memberRef)) continue;
+      visited.add(recipient.memberRef);
+      const previousGiver = recipients.get(recipient.memberRef);
+      if (!previousGiver || assign(previousGiver, visited)) {
+        recipients.set(recipient.memberRef, giver);
+        return true;
+      }
+    }
+    return false;
+  }
+  for (const giver of givers) if (!assign(giver, new Set())) return null;
+  return Object.fromEntries([...recipients].map(([recipientRef, giver]) => [giver.memberRef, recipientRef]));
+}
+function integrityReport(group, members) {
+  return { drawVersion: group.drawVersion, generatedAt: now(), participantCount: members.length, checks: { noSelfAssignments: true, exclusionsRespected: true, everyGiverHasOneRecipient: true, everyRecipientAppearsOnce: true, noPartialAssignments: true, savedAtomically: true } };
+}
 
 export class ApiError extends Error {
   constructor(status, code, message, details) { super(message); this.name = 'ApiError'; this.status = status; this.code = code; this.details = details; }
@@ -18,34 +47,69 @@ export async function createGroup({ groupName, budgetMin, budgetMax, displayName
   const inviteToken = `${groupId}.MOCKGIFT42`;
   const me = { memberRef: currentUser.memberRef, displayName, isOrganizer: true, wishlist: [], exclusions: [], winterWish: null };
   const group = { groupId, groupName, budgetMin, budgetMax, status: 'OPEN', drawVersion: 0, revealStartedAt: null, createdAt: now(), isOrganizer: true, memberCount: 1, openRescueTasks: 0 };
-  state.groups.push(group); state.me.set(groupId, me); state.members.set(groupId, [{ ...me, isMe: true, hasWishlist: false, hasExclusions: false }]);
+  state.groups.push(group); state.members.set(groupId, [me]);
   state.wishes.set(groupId, []); state.kindness.set(key(groupId), []); state.rescue.set(groupId, []);
-  return delay({ group, inviteToken });
+  return delay({ group: { ...group }, inviteToken });
 }
 
-export async function listGroups() { return delay({ groups: state.groups.map(({ groupId, groupName, status, isOrganizer }) => ({ groupId, groupName, status, isOrganizer })) }); }
-export async function getGroup(groupId) { const group = requireGroup(groupId); return delay({ ...group }); }
+export async function listGroups() {
+  const groups = state.groups
+    .filter(group => ownMember(group.groupId))
+    .map(({ groupId, groupName, status }) => ({ groupId, groupName, status, isOrganizer: isOrganizer(groupId) }));
+  return delay({ groups });
+}
+export async function getGroup(groupId) {
+  const group = requireGroup(groupId);
+  const organizer = isOrganizer(groupId);
+  const openRescueTasks = organizer ? (state.rescue.get(groupId) ?? []).filter(task => task.status === 'OPEN').length : undefined;
+  return delay({ ...group, isOrganizer: organizer, ...(organizer ? { openRescueTasks } : {}) });
+}
 export async function joinGroup(token, displayName) {
   const [groupId, inviteCode, ...rest] = token.split('.');
   const group = get(groupId);
   if (!group || rest.length || inviteCode !== 'MOCKGIFT42') throw new ApiError(404, 'INVALID_INVITE', 'That invite link is invalid or has expired.');
   if (group.status !== 'OPEN') throw new ApiError(409, 'GROUP_NOT_OPEN', 'This group is no longer accepting members.');
-  if (memberList(groupId).some(member => member.isMe)) throw new ApiError(409, 'ALREADY_MEMBER', 'You already joined this group.');
+  if (state.withdrawnMembers.get(groupId)?.has(currentUser.memberRef)) throw new ApiError(409, 'INVALID_GROUP_STATE', 'You cannot rejoin a group after leaving it.');
+  if (ownMember(groupId)) throw new ApiError(409, 'ALREADY_MEMBER', 'You already joined this group.');
   if (memberList(groupId).length >= 40) throw new ApiError(409, 'GROUP_FULL', 'This group is full.');
-  currentUser = { displayName, memberRef: `mock-${newId()}` };
   const me = { memberRef: currentUser.memberRef, displayName, isOrganizer: false, wishlist: [], exclusions: [], winterWish: null };
-  state.me.set(groupId, me); state.members.set(groupId, [...memberList(groupId), { ...me, isMe: true, hasWishlist: false, hasExclusions: false }]); group.memberCount++;
-  return delay({ group: { ...group } });
+  state.members.set(groupId, [...memberList(groupId), me]); group.memberCount = memberList(groupId).length;
+  return delay({ group: { ...group, isOrganizer: false } });
 }
 export async function setMockIdentity({ displayName, memberRef }) { currentUser = { displayName, memberRef }; return delay({ ...currentUser }); }
-export async function listMembers(groupId) { requireGroup(groupId); return delay({ members: memberList(groupId) }); }
-export async function getMe(groupId) { requireGroup(groupId); const me = state.me.get(groupId); if (!me) throw new ApiError(404, 'NOT_FOUND', 'This group could not be found.'); return delay({ ...me, wishlist: [...me.wishlist], exclusions: [...me.exclusions], winterWish: me.winterWish && { ...me.winterWish } }); }
-export async function updateSettings(groupId, body) { const group = requireGroup(groupId); if (!isOrganizer(groupId)) throw new ApiError(403, 'FORBIDDEN', 'Only the organizer can change group settings.'); Object.assign(group, body); return delay({ group: { ...group } }); }
+export async function getMockIdentity() { return delay(currentUser && { ...currentUser }); }
+export async function clearMockIdentity() { currentUser = null; return delay(null); }
+export async function simulateScenario(groupId, scenario) {
+  requireGroup(groupId);
+  if (!isOrganizer(groupId)) throw new ApiError(403, 'FORBIDDEN', 'Only the organizer can simulate draw scenarios.');
+  if (scenario !== 'DRAW_CONFLICT') throw new ApiError(400, 'VALIDATION_ERROR', 'Unknown mock scenario.');
+  if (get(groupId).status !== 'OPEN' || memberList(groupId).length < 3) throw new ApiError(409, 'INVALID_GROUP_STATE', 'A draw conflict can only be simulated before an eligible draw.');
+  state.drawConflicts.add(groupId);
+  return delay({ scenario, armed: true });
+}
+export async function listMembers(groupId) {
+  requireGroup(groupId);
+  const members = memberList(groupId).map(member => ({
+    memberRef: member.memberRef,
+    displayName: member.displayName,
+    isOrganizer: member.isOrganizer,
+    isMe: member.memberRef === currentUser.memberRef,
+    hasWishlist: member.wishlist.length > 0,
+    hasExclusions: member.exclusions.length > 0,
+  }));
+  return delay({ members });
+}
+export async function getMe(groupId) {
+  const me = ownMember(groupId);
+  if (!me) throw new ApiError(404, 'NOT_FOUND', 'This group could not be found.');
+  return delay({ ...me, wishlist: [...me.wishlist], exclusions: [...me.exclusions], winterWish: me.winterWish && { ...me.winterWish } });
+}
+export async function updateSettings(groupId, body) { const group = requireGroup(groupId); if (!isOrganizer(groupId)) throw new ApiError(403, 'FORBIDDEN', 'Only the organizer can change group settings.'); Object.assign(group, body); return delay({ group: { ...group, isOrganizer: true } }); }
 export async function rotateInvite(groupId) { requireGroup(groupId); if (!isOrganizer(groupId)) throw new ApiError(403, 'FORBIDDEN', 'Only the organizer can update invites.'); return delay({ inviteToken: `${groupId}.MOCKGIFT42` }); }
-export async function putWishlist(groupId, items) { const me = state.me.get(groupId); if (!me) throw new ApiError(404, 'NOT_FOUND', 'This group could not be found.'); me.wishlist = [...items]; memberList(groupId).forEach(member => { if (member.isMe) member.hasWishlist = items.length > 0; }); return delay({ wishlist: [...items] }); }
-export async function putExclusions(groupId, excludedMemberRefs) { const me = state.me.get(groupId); if (!me) throw new ApiError(404, 'NOT_FOUND', 'This group could not be found.'); me.exclusions = [...excludedMemberRefs]; memberList(groupId).forEach(member => { if (member.isMe) member.hasExclusions = excludedMemberRefs.length > 0; }); return delay({ exclusions: [...excludedMemberRefs] }); }
+export async function putWishlist(groupId, items) { const me = ownMember(groupId); if (!me) throw new ApiError(404, 'NOT_FOUND', 'This group could not be found.'); me.wishlist = [...items]; return delay({ wishlist: [...items] }); }
+export async function putExclusions(groupId, excludedMemberRefs) { const me = ownMember(groupId); if (!me) throw new ApiError(404, 'NOT_FOUND', 'This group could not be found.'); me.exclusions = [...excludedMemberRefs]; return delay({ exclusions: [...me.exclusions] }); }
 export async function putWish(groupId, body) {
-  const me = state.me.get(groupId); if (!me) throw new ApiError(404, 'NOT_FOUND', 'This group could not be found.');
+  const me = ownMember(groupId); if (!me) throw new ApiError(404, 'NOT_FOUND', 'This group could not be found.');
   if ('text' in body) { me.winterWish = body.text === null ? null : { text: body.text, status: 'OPEN', createdAt: now() }; return delay({ winterWish: me.winterWish && { ...me.winterWish } }); }
   const wish = (state.wishes.get(groupId) ?? []).find(item => item.memberRef === body.memberRef);
   if (!wish) throw new ApiError(404, 'NOT_FOUND', 'That wish could not be found.');
@@ -60,11 +124,13 @@ export async function completeChallenge(groupId, challengeId) { requireGroup(gro
 export async function draw(groupId) {
   const group = requireGroup(groupId); if (!isOrganizer(groupId)) throw new ApiError(403, 'FORBIDDEN', 'Only the organizer can draw names.');
   if (group.status !== 'OPEN') throw new ApiError(409, 'GROUP_NOT_OPEN', 'The draw is no longer open.');
+  if (state.drawConflicts.delete(groupId)) throw new ApiError(409, 'DRAW_CONFLICT', 'The group changed while drawing. Please retry.');
   const members = memberList(groupId); if (members.length < 3) throw new ApiError(422, 'NOT_ENOUGH_PARTICIPANTS', 'At least 3 people are needed to draw.');
-  if (members.some(member => member.exclusions?.length >= members.length - 1)) throw new ApiError(422, 'NO_VALID_MATCHING', 'These exclusions make a draw impossible.');
+  const assignments = findMatching(members);
+  if (!assignments) throw new ApiError(422, 'NO_VALID_MATCHING', 'These exclusions make a draw impossible.');
   group.status = 'DRAWN'; group.drawVersion++;
-  state.integrity.set(groupId, { drawVersion: group.drawVersion, generatedAt: now(), participantCount: members.length, checks: { noSelfAssignments: true, exclusionsRespected: true, everyGiverHasOneRecipient: true, everyRecipientAppearsOnce: true, noPartialAssignments: true, savedAtomically: true } });
-  state.assignments.set(groupId, Object.fromEntries(members.map((member, index) => [member.memberRef, members[(index + 1) % members.length].memberRef])));
+  state.integrity.set(groupId, integrityReport(group, members));
+  state.assignments.set(groupId, assignments);
   return delay({ drawVersion: group.drawVersion, status: group.status, integrityReport: state.integrity.get(groupId) });
 }
 export async function getIntegrity(groupId) { requireGroup(groupId); return delay({ integrityReport: state.integrity.get(groupId) ?? null }); }
@@ -77,7 +143,39 @@ export async function reveal(groupId) {
   const member = members.find(item => item.memberRef === recipientRef);
   return delay({ drawVersion: group.drawVersion, recipientWithdrawn: !member, recipient: member ? { displayName: member.displayName, wishlist: member.wishlist ?? [], winterWishText: member.winterWish?.text ?? null } : null, budgetMin: group.budgetMin, budgetMax: group.budgetMax });
 }
-export async function withdraw(groupId) { const group = requireGroup(groupId); if (isOrganizer(groupId)) throw new ApiError(409, 'ORGANIZER_CANNOT_WITHDRAW', 'The organizer cannot leave this group.'); const outcome = group.status === 'REVEALING' ? 'FROZEN_RESCUE_CREATED' : group.status === 'DRAWN' ? 'REDRAWN' : 'REMOVED_BEFORE_DRAW'; group.status = group.status === 'DRAWN' ? 'OPEN' : group.status; group.memberCount = Math.max(0, group.memberCount - 1); return delay({ outcome, groupStatus: group.status, drawVersion: group.drawVersion }); }
+export async function withdraw(groupId) {
+  const group = requireGroup(groupId);
+  if (isOrganizer(groupId)) throw new ApiError(409, 'ORGANIZER_CANNOT_WITHDRAW', 'The organizer cannot leave this group.');
+  if (group.status === 'COMPLETED') throw new ApiError(409, 'INVALID_GROUP_STATE', 'This group is already complete.');
+  const departing = ownMember(groupId);
+  const members = memberList(groupId).filter(member => member.memberRef !== departing.memberRef);
+  const withdrawn = state.withdrawnMembers.get(groupId) ?? new Set();
+  withdrawn.add(departing.memberRef);
+  state.withdrawnMembers.set(groupId, withdrawn);
+  let outcome = 'REMOVED_BEFORE_DRAW';
+  if (group.status === 'REVEALING') {
+    outcome = 'FROZEN_RESCUE_CREATED';
+    const orphanRef = state.assignments.get(groupId)?.[departing.memberRef];
+    const orphan = members.find(member => member.memberRef === orphanRef);
+    if (orphan) state.rescue.get(groupId).push({ taskId: `t_${newId()}`, type: 'ORPHANED_RECIPIENT', recipientDisplayName: orphan.displayName, status: 'OPEN', createdAt: now(), resolvedAt: null });
+  } else if (group.status === 'DRAWN') {
+    group.drawVersion++;
+    const assignments = members.length >= 3 ? findMatching(members) : null;
+    if (assignments) {
+      outcome = 'REDRAWN';
+      state.assignments.set(groupId, assignments);
+      state.integrity.set(groupId, integrityReport(group, members));
+    } else {
+      outcome = 'DRAW_INVALIDATED';
+      group.status = 'OPEN';
+      state.assignments.delete(groupId);
+      state.integrity.set(groupId, null);
+    }
+  }
+  state.members.set(groupId, members);
+  group.memberCount = members.length;
+  return delay({ outcome, groupStatus: group.status, drawVersion: group.drawVersion });
+}
 export async function listRescueTasks(groupId) { requireGroup(groupId); if (!isOrganizer(groupId)) throw new ApiError(403, 'FORBIDDEN', 'Only the organizer can view rescue tasks.'); return delay({ tasks: state.rescue.get(groupId) ?? [] }); }
-export async function resolveRescueTask(groupId, taskId) { const task = (state.rescue.get(groupId) ?? []).find(item => item.taskId === taskId); if (!task) throw new ApiError(404, 'NOT_FOUND', 'That rescue task could not be found.'); task.status = 'RESOLVED'; task.resolvedAt ||= now(); return delay({ task }); }
+export async function resolveRescueTask(groupId, taskId) { requireGroup(groupId); if (!isOrganizer(groupId)) throw new ApiError(403, 'FORBIDDEN', 'Only the organizer can resolve rescue tasks.'); const task = (state.rescue.get(groupId) ?? []).find(item => item.taskId === taskId); if (!task) throw new ApiError(404, 'NOT_FOUND', 'That rescue task could not be found.'); task.status = 'RESOLVED'; task.resolvedAt ||= now(); return delay({ task }); }
 export async function completeGroup(groupId) { const group = requireGroup(groupId); if (!isOrganizer(groupId)) throw new ApiError(403, 'FORBIDDEN', 'Only the organizer can complete this group.'); if (group.status !== 'REVEALING') throw new ApiError(409, 'INVALID_GROUP_STATE', 'This group is not ready to complete.'); group.status = 'COMPLETED'; return delay({ status: group.status }); }

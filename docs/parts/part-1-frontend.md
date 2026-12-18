@@ -79,9 +79,9 @@ Accessible: labels on inputs, focus states, button text for icon-only controls, 
 ## 8. Tasks (tick here; put evidence in `docs/notes/part-1-notes.md`)
 
 **M0**
-- [ ] **P1-01** Scaffold + dependencies + folder structure + `npm run build` passes
-- [ ] **P1-02** Theme tokens, layout shell (responsive nav), shared components
-- [ ] **P1-03** `api.js` (typed errors, token, 401 handling), `mockApi.js`, `constants/kindness.js`, `constants/limits.js`
+- [x] **P1-01** Scaffold + dependencies + folder structure + `npm run build` passes
+- [x] **P1-02** Theme tokens, layout shell (responsive nav), shared components
+- [x] **P1-03** `api.js` (typed errors, token, 401 handling), `mockApi.js`, `constants/kindness.js`, `constants/limits.js`
 
 **M1**
 - [ ] **P1-04** `auth.js` (signUp, confirmSignUp, signIn, signOut, current user, ID token) + `/auth` page + `ProtectedRoute` with return-to

@@ -10,9 +10,9 @@ Gates: M0 Foundation · M1 Auth + create/join + deployed skeleton · M2 Core Sec
 
 | ID | Task | Gate | Depends on | Status |
 |---|---|---|---|---|
-| P1-01 | Vite + React + Tailwind + Router + Framer Motion + Lucide + folders | M0 | P3-01 | ☐ |
-| P1-02 | Theme tokens (D-44), layout shell, shared UI components | M0 | P1-01 | ☐ |
-| P1-03 | `api.js` (typed errors, ID token), `mockApi.js`, kindness constants | M0 | P1-01 | ☐ |
+| P1-01 | Vite + React + Tailwind + Router + Framer Motion + Lucide + folders | M0 | P3-01 | ✔ |
+| P1-02 | Theme tokens (D-44), layout shell, shared UI components | M0 | P1-01 | ✔ |
+| P1-03 | `api.js` (typed errors, ID token), `mockApi.js`, kindness constants | M0 | P1-01 | ✔ |
 | P1-04 | Cognito auth service, `/auth` page, auth guard | M1 | P3-07 | ☐ |
 | P1-05 | Landing page | M1 | P1-02 | ☐ |
 | P1-06 | Create group page (token shown once) | M1 | P1-03 | ☐ |
@@ -34,11 +34,11 @@ Gates: M0 Foundation · M1 Auth + create/join + deployed skeleton · M2 Core Sec
 
 | ID | Task | Gate | Depends on | Status |
 |---|---|---|---|---|
-| P2-01 | `app.py` router, `context`, `responses`, `errors` | M0 | P3-01 | ☐ |
-| P2-02 | `database.py`, `refs.py`, `constants.py`, `validation.py`, invite helpers | M0 | P2-01 | ☐ |
-| P2-03 | `authorization.py` (D-48 order) | M0 | P2-02 | ☐ |
-| P2-04 | `logging.py` `log_event()` | M0 | P2-01 | ☐ |
-| P2-05 | `conftest.py` with moto tables from §10 schema | M0 | P2-02 | ☐ |
+| P2-01 | `app.py` router, `context`, `responses`, `errors` | M0 | P3-01 | ✔ |
+| P2-02 | `database.py`, `refs.py`, `constants.py`, `validation.py`, invite helpers | M0 | P2-01 | ✔ |
+| P2-03 | `authorization.py` (D-48 order) | M0 | P2-02 | ✔ |
+| P2-04 | `logging.py` `log_event()` | M0 | P2-01 | ✔ |
+| P2-05 | `conftest.py` with moto tables from §10 schema | M0 | P2-02 | ✔ |
 | P2-06 | `POST/GET /groups`, `GET /groups/{id}`, `GET /me` | M1 | P2-03 | ☐ |
 | P2-07 | `POST /join` | M1 | P2-06 | ☐ |
 | P2-08 | `GET /members` | M1 | P2-06 | ☐ |
@@ -55,7 +55,7 @@ Gates: M0 Foundation · M1 Auth + create/join + deployed skeleton · M2 Core Sec
 |---|---|---|---|---|
 | P3-01 | Public repo, docs, skeleton, `.gitignore`, branch workflow | M0 | – | ✔ |
 | P3-02 | Billing alert, `ap-south-1`, CLI profile, MFA | M0 | – | ✔ |
-| P3-03 | CI (pytest, build, lint, secrets scan) | M0 | P3-01 | ☐ |
+| P3-03 | CI (pytest, build, lint, secrets scan) | M0 | P3-01 | ✔ |
 | P3-04 | `template.yaml` (Cognito, 3 tables + GSI, Lambda, HTTP API, IAM, CORS, throttle) | M1 | P3-02 | ☐ |
 | P3-05 | Deploy dev stack, then prod stack | M1 | P3-04 | ☐ |
 | P3-06 | Amplify Hosting + `amplify.yml` + SPA rewrite | M1 | P3-01 | ☐ |
@@ -77,8 +77,8 @@ Gates: M0 Foundation · M1 Auth + create/join + deployed skeleton · M2 Core Sec
 
 | ID | Task | Gate | Depends on | Status |
 |---|---|---|---|---|
-| P4-01 | `matching.py`: `compute_matching`, `validate_matching` | M0 | P3-01 | ☐ |
-| P4-02 | Matching unit tests (full list + property test) | M0 | P4-01 | ☐ |
+| P4-01 | `matching.py`: `compute_matching`, `validate_matching` | M0 | P3-01 | ✔ |
+| P4-02 | Matching unit tests (full list + property test) | M0 | P4-01 | ✔ |
 | P4-03 | `assignments_store.py`, `draw_service.py` helpers | M1 | P2-02, P2-03 | ☐ |
 | P4-04 | `POST /draw` (one transaction) | M2 | P4-01, P4-03 | ☐ |
 | P4-05 | `GET /integrity` | M2 | P4-04 | ☐ |

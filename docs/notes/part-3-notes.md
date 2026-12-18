@@ -56,3 +56,21 @@ Checked on this machine on 2026-12-18:
 ### What the other parts need
 
 Nothing from P3-02 except: do not deploy, and do not create AWS resources. Profile name will be `warmwish`. Region will be `ap-south-1`. `VITE_*` values do not exist until P3-07.
+
+## P3-03 — CI
+
+**Status:** all CI jobs passed on PR #5 (`part-3/p3-03-ci`, commit `4e81bcb`). The PR still needs to be merged to `main`.
+
+- `.github/workflows/ci.yml` runs the backend pytest suite, frontend `npm ci`/build/lint, Gitleaks, and the `Scan(` / `dangerouslySetInnerHTML` source checks on pull requests to `main` and pushes to `main`.
+- Local frontend verification passed after `npm ci`: `npm run lint` and `npm run build`; npm reported zero vulnerabilities.
+- Local `git diff --check` passed and the two forbidden-source searches returned no matches.
+- The backend test run previously reached 51 passed / 1 failed; the remaining generic 500 error message was corrected. The local Python 3.12 installation referenced by `backend/.venv` has since disappeared, so the final backend suite was verified in GitHub Actions.
+- PR #5's first run passed backend tests and frontend build/lint. Gitleaks stopped because it now requires `GITHUB_TOKEN` for pull-request scans; it reported no secret finding. The workflow was updated with the token, required PR permission, full-history checkout, and current Node 24-compatible action versions.
+- The rerun passed all three jobs: Backend tests, Frontend build and lint, and Secret and source checks. [PR #5](https://github.com/vikramkumar988/WarmWish/pull/5).
+- After a mock-mode identity and privacy fix, CI passed all three jobs again on commit `182773d`.
+- The expanded local mock smoke flow now covers a forced `DRAW_CONFLICT` and retry, four-user draw/reveal, post-reveal withdrawal, `recipientWithdrawn`, organizer-only rescue tasks, resolution, completion, and withdrawn-member access/rejoin checks. Frontend lint and production build pass.
+- P1-03's required mock scenarios are implemented and locally verified. PR #5 still needs its latest CI run to pass and the pull request to merge to `main`. X-01 remains a team checkpoint: all four contributors must confirm they read the docs, raised any vetoes, and accepted the ownership table. Do not record X-01 as complete without that confirmation.
+
+## P3-04 implementation note
+
+`docs/INTERFACES.md` currently says GSI1 `INCLUDE` projection contains `groupId` and `memberStatus`, while `groupId` is already a Members table key and is projected automatically by DynamoDB. The moto fixture now lists only `memberStatus` as a non-key attribute. Use the valid DynamoDB projection in the SAM template and align the interface text before deployment.

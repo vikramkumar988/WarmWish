@@ -32,13 +32,16 @@ def _deserializer() -> Any:
 
 
 def table_names() -> dict[str, str]:
-    """Return configured DynamoDB table names for groups, members, and assignments."""
-    suffix = "" if os.environ.get("STAGE") == "prod" else "-dev"
-    return {
-        "groups": os.environ.get("GROUPS_TABLE") or f"WarmWishGroups{suffix}",
-        "members": os.environ.get("MEMBERS_TABLE") or f"WarmWishMembers{suffix}",
-        "assignments": os.environ.get("ASSIGNMENTS_TABLE") or f"WarmWishAssignments{suffix}",
+    """Return table names from the Lambda environment (D-09); never guess names."""
+    names = {
+        "groups": os.environ.get("GROUPS_TABLE"),
+        "members": os.environ.get("MEMBERS_TABLE"),
+        "assignments": os.environ.get("ASSIGNMENTS_TABLE"),
     }
+    missing = [key for key, value in names.items() if not value]
+    if missing:
+        raise RuntimeError(f"Missing DynamoDB table environment variables: {', '.join(missing)}")
+    return {key: value for key, value in names.items() if value is not None}
 
 
 def client() -> Any:
@@ -180,3 +183,147 @@ def batch_get_groups(group_ids: Iterable[str]) -> dict[str, dict[str, Any]]:
             request_items = resp.get("UnprocessedKeys") or {}
 
     return results
+
+
+class ConditionalCheckFailed(Exception):
+    """A conditional DynamoDB write did not match its expected state."""
+
+
+class TransactionCanceled(Exception):
+    """A DynamoDB transaction was canceled; reasons contain codes only."""
+
+    def __init__(self, reasons: list[str]):
+        self.reasons = reasons
+        super().__init__(f"DynamoDB transaction canceled: {', '.join(reasons)}")
+
+
+def _table_name(table: str) -> str:
+    try:
+        return table_names()[table]
+    except KeyError as exc:
+        raise ValueError(f"Unknown logical table: {table}") from exc
+
+
+def _serialize_values(values: Mapping[str, Any] | None) -> dict[str, Any]:
+    return {name: serialize_value(value) for name, value in (values or {}).items()}
+
+
+def put_item(
+    table: str,
+    item: Mapping[str, Any],
+    *,
+    condition: str | None = None,
+    names: Mapping[str, str] | None = None,
+    values: Mapping[str, Any] | None = None,
+) -> None:
+    """Put one item, optionally requiring a condition to hold."""
+    request: dict[str, Any] = {"TableName": _table_name(table), "Item": serialize_item(item)}
+    if condition:
+        request["ConditionExpression"] = condition
+    if names:
+        request["ExpressionAttributeNames"] = dict(names)
+    if values:
+        request["ExpressionAttributeValues"] = _serialize_values(values)
+    try:
+        client().put_item(**request)
+    except Exception as exc:
+        if getattr(exc, "response", {}).get("Error", {}).get("Code") == "ConditionalCheckFailedException":
+            raise ConditionalCheckFailed("DynamoDB condition failed") from exc
+        raise
+
+
+def update_item(
+    table: str,
+    key: Mapping[str, Any],
+    update: str,
+    *,
+    condition: str | None = None,
+    names: Mapping[str, str] | None = None,
+    values: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Update one item with optional condition, aliases, and expression values."""
+    request: dict[str, Any] = {
+        "TableName": _table_name(table),
+        "Key": serialize_item(key),
+        "UpdateExpression": update,
+        "ReturnValues": "ALL_NEW",
+    }
+    if condition:
+        request["ConditionExpression"] = condition
+    if names:
+        request["ExpressionAttributeNames"] = dict(names)
+    if values:
+        request["ExpressionAttributeValues"] = _serialize_values(values)
+    try:
+        response = client().update_item(**request)
+    except Exception as exc:
+        if getattr(exc, "response", {}).get("Error", {}).get("Code") == "ConditionalCheckFailedException":
+            raise ConditionalCheckFailed("DynamoDB condition failed") from exc
+        raise
+    attributes = response.get("Attributes")
+    return deserialize_item(attributes) if attributes else {}
+
+
+def query_items(
+    table: str,
+    key_condition: str,
+    values: Mapping[str, Any],
+    *,
+    index_name: str | None = None,
+    consistent: bool = False,
+) -> list[dict[str, Any]]:
+    """Query by key and follow pagination; this helper never calls Scan."""
+    request: dict[str, Any] = {
+        "TableName": _table_name(table),
+        "KeyConditionExpression": key_condition,
+        "ExpressionAttributeValues": _serialize_values(values),
+        "ConsistentRead": consistent,
+    }
+    if index_name:
+        request["IndexName"] = index_name
+    rows: list[dict[str, Any]] = []
+    ddb = client()
+    while True:
+        response = ddb.query(**request)
+        rows.extend(deserialize_item(row) for row in response.get("Items", []))
+        key = response.get("LastEvaluatedKey")
+        if not key:
+            return rows
+        request["ExclusiveStartKey"] = key
+
+
+def transact_write(actions: list[Mapping[str, Any]]) -> None:
+    """Execute put/update/delete actions atomically; expose cancellation codes only."""
+    requests: list[dict[str, Any]] = []
+    for action in actions:
+        op = action.get("op")
+        request: dict[str, Any] = {"TableName": _table_name(str(action.get("table", "")))}
+        if op == "put":
+            request["Item"] = serialize_item(action["item"])
+        elif op in {"update", "delete"}:
+            request["Key"] = serialize_item(action["key"])
+            if op == "update":
+                request["UpdateExpression"] = action["update"]
+        else:
+            raise ValueError(f"Unsupported transaction operation: {op}")
+        if action.get("condition"):
+            request["ConditionExpression"] = action["condition"]
+        if action.get("names"):
+            request["ExpressionAttributeNames"] = dict(action["names"])
+        if action.get("values"):
+            request["ExpressionAttributeValues"] = _serialize_values(action["values"])
+        kind = {"put": "Put", "update": "Update", "delete": "Delete"}[op]
+        requests.append({kind: request})
+    try:
+        client().transact_write_items(TransactItems=requests)
+    except Exception as exc:
+        response = getattr(exc, "response", {})
+        if response.get("Error", {}).get("Code") == "TransactionCanceledException":
+            reasons = [
+                "ConditionalCheckFailed"
+                if r.get("Code", "").startswith("ConditionalCheckFailed")
+                else r.get("Code", "None")
+                for r in response.get("CancellationReasons", [])
+            ]
+            raise TransactionCanceled(reasons) from exc
+        raise

@@ -18,6 +18,8 @@ if str(BACKEND_DIR) not in sys.path:
 from services import database, invites  # noqa: E402
 from services.constants import GROUP_STATUS_OPEN, MEMBER_STATUS_ACTIVE  # noqa: E402
 
+ORGANIZER_SUB = "user-organizer"
+
 try:
     from moto import mock_aws
 except ImportError:  # pragma: no cover - moto <5 fallback
@@ -74,6 +76,7 @@ def create_tables(ddb: Any | None = None) -> dict[str, str]:
                 ],
                 "Projection": {
                     "ProjectionType": "INCLUDE",
+                    # Base-table key attributes are projected automatically.
                     "NonKeyAttributes": ["memberStatus"],
                 },
             }
@@ -103,6 +106,12 @@ def dynamodb_tables(aws_env: None):
     with mock_aws():
         names = create_tables()
         yield names
+
+
+@pytest.fixture
+def aws_tables(dynamodb_tables: dict[str, str]) -> dict[str, str]:
+    """Compatibility name used by the API test suite."""
+    return dynamodb_tables
 
 
 @pytest.fixture
@@ -159,7 +168,7 @@ def make_event(
 def make_group(
     *,
     group_id: str = "9f3a1c2b7d4e8a10",
-    owner_sub: str = "user-organizer",
+    owner_sub: str = ORGANIZER_SUB,
     group_name: str = "Hostel Secret Santa",
     budget_min: int = 300,
     budget_max: int = 500,
@@ -172,13 +181,14 @@ def make_group(
     invite_code_hash: str | None = None,
     integrity_report: dict[str, Any] | None = None,
     rescue_tasks: list[dict[str, Any]] | None = None,
-    put_item: bool = True,
+    put_item: bool = False,
+    groupName: str | None = None,
 ) -> dict[str, Any]:
     """Create a Groups item matching §10 schema and optionally write it to DynamoDB."""
     item: dict[str, Any] = {
         "groupId": group_id,
         "ownerSub": owner_sub,
-        "groupName": group_name,
+        "groupName": groupName if groupName is not None else group_name,
         "inviteCodeHash": (
             invite_code_hash
             if invite_code_hash is not None
@@ -205,7 +215,7 @@ def make_group(
 def make_member(
     *,
     group_id: str = "9f3a1c2b7d4e8a10",
-    user_sub: str = "user-1",
+    user_sub: str = ORGANIZER_SUB,
     display_name: str = "Asha",
     wishlist: list[str] | None = None,
     exclusions: list[str] | None = None,
@@ -213,16 +223,18 @@ def make_member(
     joined_at: str | None = None,
     winter_wish: dict[str, Any] | None = None,
     kindness_completed: list[str] | None = None,
-    put_item: bool = True,
+    put_item: bool = False,
+    displayName: str | None = None,
+    memberStatus: str | None = None,
 ) -> dict[str, Any]:
     """Create a Members item matching §10 schema (with GSI1 keys) and optionally write it."""
     item: dict[str, Any] = {
         "groupId": group_id,
         "userSub": user_sub,
-        "displayName": display_name,
+        "displayName": displayName if displayName is not None else display_name,
         "wishlist": wishlist if wishlist is not None else [],
         "exclusions": exclusions if exclusions is not None else [],
-        "memberStatus": member_status,
+        "memberStatus": memberStatus if memberStatus is not None else member_status,
         "joinedAt": joined_at or database.now_iso(),
         "winterWish": winter_wish,
         "kindnessCompleted": kindness_completed if kindness_completed is not None else [],

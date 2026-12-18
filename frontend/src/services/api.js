@@ -61,6 +61,10 @@ export const getWishes = id => apiCall('getWishes', `/groups/${encoded(id)}/wish
 export const getKindness = id => apiCall('getKindness', `/groups/${encoded(id)}/kindness`, 'GET', undefined, [id]);
 export const completeChallenge = (id, challengeId) => apiCall('completeChallenge', `/groups/${encoded(id)}/kindness`, 'POST', { challengeId }, [id, challengeId]);
 export const draw = id => apiCall('draw', `/groups/${encoded(id)}/draw`, 'POST', {}, [id]);
+export async function simulateScenario(id, scenario) {
+  if (!USE_MOCK) throw new Error('Mock scenarios are available only when VITE_USE_MOCK is enabled.');
+  return mockApi.simulateScenario(id, scenario);
+}
 export const getIntegrity = id => apiCall('getIntegrity', `/groups/${encoded(id)}/integrity`, 'GET', undefined, [id]);
 export const reveal = id => apiCall('reveal', `/groups/${encoded(id)}/reveal`, 'GET', undefined, [id]);
 export const withdraw = id => apiCall('withdraw', `/groups/${encoded(id)}/withdraw`, 'POST', {}, [id]);

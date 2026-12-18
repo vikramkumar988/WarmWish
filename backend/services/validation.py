@@ -34,17 +34,36 @@ def clean_text(value: Any, min_len: int, max_len: int, field: str) -> str:
     cleaned = stripped_controls.strip()
 
     if len(cleaned) < min_len or len(cleaned) > max_len:
+        reason = "too short" if len(cleaned) < min_len else "too long"
         raise ApiError(
             400,
             "VALIDATION_ERROR",
             f"Invalid {field}",
-            details={field: f"length must be between {min_len} and {max_len}"},
+            details={field: reason},
         )
     return cleaned
 
 
-def require_int(value: Any, min_val: int, max_val: int, field: str) -> int:
+def require_int(
+    value: Any,
+    *args: Any,
+    field: str | None = None,
+    min: int | None = None,
+    max: int | None = None,
+) -> int:
     """Validate that value is an integer (not bool) within [min_val, max_val]."""
+    if len(args) == 3:
+        min_val, max_val, positional_field = args
+        field = field or positional_field
+    elif len(args) == 1:
+        field = field or args[0]
+        min_val, max_val = min, max
+    elif not args:
+        min_val, max_val = min, max
+    else:
+        raise TypeError("require_int expects (value, min, max, field) or (value, field, min=, max=)")
+    if field is None or min_val is None or max_val is None:
+        raise TypeError("require_int requires a field, min, and max")
     if isinstance(value, bool) or not isinstance(value, int):
         raise ApiError(
             400,
@@ -53,23 +72,36 @@ def require_int(value: Any, min_val: int, max_val: int, field: str) -> int:
             details={field: "must be an integer"},
         )
     if value < min_val or value > max_val:
+        reason = "too small" if value < min_val else "too large"
         raise ApiError(
             400,
             "VALIDATION_ERROR",
             f"Invalid {field}",
-            details={field: f"must be between {min_val} and {max_val}"},
+            details={field: reason},
         )
     return value
 
 
 def require_list_of_text(
     value: Any,
-    max_items: int,
-    item_min: int,
-    item_max: int,
-    field: str,
+    *args: Any,
+    field: str | None = None,
+    max_items: int | None = None,
+    item_min: int = 1,
+    item_max: int = 80,
 ) -> list[str]:
     """Validate a bounded list of plain-text strings."""
+    if args and isinstance(args[0], str):
+        field = field or args[0]
+        if len(args) > 1:
+            raise TypeError("Use keyword limits after the field name")
+    elif len(args) == 4:
+        max_items, item_min, item_max, positional_field = args
+        field = field or positional_field
+    elif args:
+        raise TypeError("require_list_of_text expects (value, field, limits...) or legacy positional limits")
+    if field is None or max_items is None:
+        raise TypeError("require_list_of_text requires field and max_items")
     if not isinstance(value, list):
         raise ApiError(
             400,
@@ -101,7 +133,7 @@ def reject_unknown_keys(body: Mapping[str, Any], allowed: Iterable[str]) -> None
             400,
             "VALIDATION_ERROR",
             "Unknown fields in request body",
-            details={key: "unknown field" for key in unknown},
+            details={key: "unknown" for key in unknown},
         )
 
 
