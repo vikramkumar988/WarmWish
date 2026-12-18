@@ -2,11 +2,11 @@
 
 ## AI tools used
 
-- Antigravity (Gemini 4 Hydrogen) — P4-01 (`backend/services/matching.py`) and P4-02 (`backend/tests/matching/test_matching.py`).
+- Antigravity (Gemini 4 Hydrogen) — P4-01 (`backend/services/matching.py`), P4-02 (`backend/tests/matching/test_matching.py`), and P4-03 (`backend/services/assignments_store.py`, `backend/services/draw_service.py`, `backend/tests/draw/test_draw_helpers.py`).
 
 ## Milestone
 
-M0 (`P4-01` and `P4-02`) on branch `part4-01-02`.
+M1 (`P4-03`) on branch `part4-M1` (building on merged M0 `P4-01` and `P4-02`).
 
 ## What was built
 
@@ -14,6 +14,7 @@ M0 (`P4-01` and `P4-02`) on branch `part4-01-02`.
 |---|---|---|
 | P4-01 | `backend/services/matching.py` | Pure-Python Kuhn augmenting-path matcher (`compute_matching`), independent validator (`validate_matching`), `MatchingError`, `InvalidMatchingInput`, `NoValidMatching`. Uses `secrets.SystemRandom` by default and accepts an injected `rng`. |
 | P4-02 | `backend/tests/matching/test_matching.py` | 15 test cases covering 2-person, 5-person, 40-person, everyone-excludes-one, everyone-excludes-everyone, directed exclusions, invalid inputs (`<2` or duplicates), empty/unknown exclusions, Hall's condition violation, 250-trial randomized property test with brute-force oracle for `n <= 6`, bad-assignment validation checks, RNG reproducibility, and pure-Python AST check (no `boto3`/`botocore`). |
+| P4-03 | `backend/services/assignments_store.py`, `backend/services/draw_service.py`, `backend/tests/draw/test_draw_helpers.py` | Confidential Assignments table accessor (`get_own`, `build_put_item`, `build_delete_item`, `query_all_keys_for_group` projecting keys only), draw orchestration helpers (`active_members`, `build_exclusions_map`, `build_integrity_report`, `compute_and_validate_draw`, `execute_draw_transaction`), and 5 moto/unit tests including atomic conflict rollback and static isolation check. |
 
 ## How to test
 
@@ -21,15 +22,16 @@ From the repo root:
 
 ```bash
 cd backend
-.venv/bin/python -m pytest tests/matching -v --tb=short
+.venv/bin/python -m pytest tests/matching tests/draw -v --tb=short
+.venv/bin/python -m pytest -q
 ```
 
 ## Evidence
 
-Command (2026-12-18):
+Command (2026-12-18, M1 P4-03):
 
 ```text
-cd backend && .venv/bin/python -m pytest tests/matching -v --tb=short
+cd backend && .venv/bin/python -m pytest tests/matching tests/draw -v --tb=short && .venv/bin/python -m pytest -q
 ```
 
 ```text
@@ -39,28 +41,36 @@ cachedir: .pytest_cache
 rootdir: /Users/abhaykumar/Warm Wish/WarmWish/backend
 configfile: pytest.ini
 collecting ... 
-collected 15 items                                                             
+collected 20 items                                                             
 
-tests/matching/test_matching.py::test_two_person_valid_matching PASSED   [  6%]
-tests/matching/test_matching.py::test_normal_group_of_five PASSED        [ 13%]
-tests/matching/test_matching.py::test_large_group_of_40_completes_and_validates PASSED [ 20%]
-tests/matching/test_matching.py::test_everyone_excludes_one_person_raises_no_valid_matching PASSED [ 26%]
-tests/matching/test_matching.py::test_everyone_excludes_everyone_raises_no_valid_matching PASSED [ 33%]
-tests/matching/test_matching.py::test_directed_exclusions_allow_reverse_and_reach_both_outcomes PASSED [ 40%]
-tests/matching/test_matching.py::test_invalid_participants_raise_invalid_matching_input[participants0] PASSED [ 46%]
-tests/matching/test_matching.py::test_invalid_participants_raise_invalid_matching_input[participants1] PASSED [ 53%]
-tests/matching/test_matching.py::test_invalid_participants_raise_invalid_matching_input[participants2] PASSED [ 60%]
-tests/matching/test_matching.py::test_invalid_participants_raise_invalid_matching_input[participants3] PASSED [ 66%]
-tests/matching/test_matching.py::test_empty_missing_and_unknown_exclusions PASSED [ 73%]
-tests/matching/test_matching.py::test_halls_condition_violated_despite_nonempty_candidates PASSED [ 80%]
-tests/matching/test_matching.py::test_randomized_property_250_instances_with_bruteforce_oracle PASSED [ 86%]
-tests/matching/test_matching.py::test_validate_matching_rejects_handcrafted_bad_assignments PASSED [ 93%]
-tests/matching/test_matching.py::test_injected_rng_is_reproducible_and_module_is_pure PASSED [100%]
+tests/matching/test_matching.py::test_two_person_valid_matching PASSED   [  5%]
+tests/matching/test_matching.py::test_normal_group_of_five PASSED        [ 10%]
+tests/matching/test_matching.py::test_large_group_of_40_completes_and_validates PASSED [ 15%]
+tests/matching/test_matching.py::test_everyone_excludes_one_person_raises_no_valid_matching PASSED [ 20%]
+tests/matching/test_matching.py::test_everyone_excludes_everyone_raises_no_valid_matching PASSED [ 25%]
+tests/matching/test_matching.py::test_directed_exclusions_allow_reverse_and_reach_both_outcomes PASSED [ 30%]
+tests/matching/test_matching.py::test_invalid_participants_raise_invalid_matching_input[participants0] PASSED [ 35%]
+tests/matching/test_matching.py::test_invalid_participants_raise_invalid_matching_input[participants1] PASSED [ 40%]
+tests/matching/test_matching.py::test_invalid_participants_raise_invalid_matching_input[participants2] PASSED [ 45%]
+tests/matching/test_matching.py::test_invalid_participants_raise_invalid_matching_input[participants3] PASSED [ 50%]
+tests/matching/test_matching.py::test_empty_missing_and_unknown_exclusions PASSED [ 55%]
+tests/matching/test_matching.py::test_halls_condition_violated_despite_nonempty_candidates PASSED [ 60%]
+tests/matching/test_matching.py::test_randomized_property_250_instances_with_bruteforce_oracle PASSED [ 65%]
+tests/matching/test_matching.py::test_validate_matching_rejects_handcrafted_bad_assignments PASSED [ 70%]
+tests/matching/test_matching.py::test_injected_rng_is_reproducible_and_module_is_pure PASSED [ 75%]
+tests/draw/test_draw_helpers.py::test_assignments_store_put_get_own_query_keys_and_delete PASSED [ 80%]
+tests/draw/test_draw_helpers.py::test_only_assignments_store_and_database_reference_assignments_table PASSED [ 85%]
+tests/draw/test_draw_helpers.py::test_active_members_and_build_exclusions_map PASSED [ 90%]
+tests/draw/test_draw_helpers.py::test_compute_and_validate_draw_errors_and_success PASSED [ 95%]
+tests/draw/test_draw_helpers.py::test_execute_draw_transaction_commits_atomically_and_detects_conflict PASSED [100%]
 
-============================== 15 passed in 0.03s ==============================
+============================== 20 passed in 1.28s ==============================
+.........................................................                [100%]
+57 passed in 1.04s
 ```
 
 ## What others need
 
 - `compute_matching` and `validate_matching` match the frozen signatures in `docs/INTERFACES.md` §11.
-- P4-03 onward (`assignments_store.py`, `draw_service.py`, handlers) are not implemented yet and will start in M1 once Part 2's M0 helpers are on `main`.
+- `assignments_store.py` and `draw_service.py` are ready for M2 (`handlers/draw.py`, `handlers/reveal.py`) and M3 (`handlers/withdraw.py`).
+- P4-04 onward (handlers + race/privacy/E2E tests) are not implemented yet.
