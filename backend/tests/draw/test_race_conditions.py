@@ -208,19 +208,17 @@ def test_simultaneous_withdrawals_in_revealing_preserve_both_rescue_tasks(aws_ta
     draw_handler.handle_draw(_ctx("POST /groups/{id}/draw", ORGANIZER_SUB))
     reveal_handler.handle_reveal(_ctx("GET /groups/{id}/reveal", ORGANIZER_SUB))
 
-    u1_rec = assignments_store.get_own(GROUP_ID, "u1", consistent=True)["recipientSub"]
-    u2_rec = assignments_store.get_own(GROUP_ID, "u2", consistent=True)["recipientSub"]
-    # Pick two leavers whose recipients are distinct and neither is the other leaver
-    # (if u1->u2 or u2->u1, pick u3/u4 instead so both create active rescue tasks).
-    leavers = ["u1", "u2"]
-    if u1_rec == "u2" or u2_rec == "u1":
-        leavers = ["u1", "u3"]
-        if assignments_store.get_own(GROUP_ID, "u1")["recipientSub"] == "u3" or (
-            assignments_store.get_own(GROUP_ID, "u3")["recipientSub"] == "u1"
-        ):
-            leavers = ["u2", "u4"]
-
-    first_leaver, second_leaver = leavers
+    non_org = ["u1", "u2", "u3", "u4"]
+    rec_of = {
+        sub: assignments_store.get_own(GROUP_ID, sub, consistent=True)["recipientSub"]
+        for sub in non_org
+    }
+    first_leaver, second_leaver = next(
+        (a, b)
+        for idx, a in enumerate(non_org)
+        for b in non_org[idx + 1 :]
+        if rec_of[a] != b and rec_of[b] != a
+    )
 
     def other_withdraws_first():
         withdraw_handler.handle_withdraw(_ctx("POST /groups/{id}/withdraw", first_leaver))
