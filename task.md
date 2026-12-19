@@ -22,10 +22,10 @@ Gates: M0 Foundation · M1 Auth + create/join + deployed skeleton · M2 Core Sec
 | P1-10 | Wishlist page | M2 | P1-09 | ✔ |
 | P1-11 | Exclusions page (directed, memberRef) | M2 | P1-09 | ✔ |
 | P1-12 | Reveal page (tap-to-reveal, animation, confetti) | M2 | P1-09 | ✔ |
-| P1-13 | Draw button + Draw Integrity panel | M3 | P4-04, P4-05 | ☐ |
-| P1-14 | Withdraw flow, rescue-task panel, complete | M3 | P4-07, P4-08 | ☐ |
-| P1-15 | Winter Warmth page | M3 | P2-11 | ☐ |
-| P1-16 | Kindness page | M3 | P2-12 | ☐ |
+| P1-13 | Draw button + Draw Integrity panel | M3 | P4-04, P4-05 | ✔ |
+| P1-14 | Withdraw flow, rescue-task panel, complete | M3 | P4-07, P4-08 | ✔ |
+| P1-15 | Winter Warmth page | M3 | P2-11 | ✔ |
+| P1-16 | Kindness page | M3 | P2-12 | ✔ |
 | P1-17 | Snowfall, reduced motion, loading/error states | M4 | – | ☐ |
 | P1-18 | Responsive pass + screenshots for README | M4 | P1-09..16 | ☐ |
 | P1-19 | Real-API integration complete, prod build verified | M4 | P3-13 | ☐ |
@@ -44,8 +44,8 @@ Gates: M0 Foundation · M1 Auth + create/join + deployed skeleton · M2 Core Sec
 | P2-08 | `GET /members` | M1 | P2-06 | ✔ |
 | P2-09 | `PUT /wishlist`, `PUT /exclusions` | M2 | P2-08 | ✔ |
 | P2-10 | `PUT /settings`, `POST /invite` | M2 | P2-06 | ✔ |
-| P2-11 | `PUT /wish` (own + pledge), `GET /wishes` | M3 | P2-08 | ☐ |
-| P2-12 | `GET/POST /kindness` | M3 | P2-03 | ☐ |
+| P2-11 | `PUT /wish` (own + pledge), `GET /wishes` | M3 | P2-08 | ✔ |
+| P2-12 | `GET/POST /kindness` | M3 | P2-03 | ✔ |
 | P2-13 | Handler tests complete (happy, 400, 403, 404, 409) | M4 | per handler | ☐ |
 | P2-14 | Log/response privacy review | M4 | P2-13 | ☐ |
 
@@ -62,7 +62,7 @@ Gates: M0 Foundation · M1 Auth + create/join + deployed skeleton · M2 Core Sec
 | P3-07 | Publish `VITE_*` values + test users in notes | M1 | P3-05 | ✔ |
 | P3-08 | Seed script (`--stack` guard, D-57) | M2 | P3-05, P2-06 | ✔ |
 | P3-09 | Smoke-test script | M2 | P4-06 | ✔ |
-| P3-10 | Security test suite (D-40) | M3 | all endpoints on dev | ☐ |
+| P3-10 | Security test suite (D-40) | M3 | all endpoints on dev | ✔ |
 | P3-11 | CloudWatch alarms + saved Logs Insights query | M3 | P3-05 | ☐ |
 | P3-12 | Stretch: Lambda split (D-18) | M3 | core verified | ☐ |
 | P3-13 | Production deploy + verification | M4 | M3 exit | ☐ |
@@ -71,7 +71,7 @@ Gates: M0 Foundation · M1 Auth + create/join + deployed skeleton · M2 Core Sec
 | P3-16 | AWS proof screenshots | M4 | P3-13 | ☐ |
 | P3-17 | Verify public repo + public URL (fresh browser) | M4 | P3-13 | ☐ |
 | P3-18 | Demo script + recording plan (< 3 min) | M4 | P1-18 | ☐ |
-| P3-19 | Keep `task.md` / `roadmap.md` current | all | – | ☐ |
+| P3-19 | Keep `task.md` / `roadmap.md` current | all | – | ✔ |
 
 ## Part 4 — Matching, draw, reveal, QA (`docs/parts/part-4-algorithm-draw-qa.md`)
 
@@ -83,10 +83,10 @@ Gates: M0 Foundation · M1 Auth + create/join + deployed skeleton · M2 Core Sec
 | P4-04 | `POST /draw` (one transaction) | M2 | P4-01, P4-03 | ✔ |
 | P4-05 | `GET /integrity` | M2 | P4-04 | ✔ |
 | P4-06 | `GET /reveal` (freeze-then-disclose) | M2 | P4-04 | ✔ |
-| P4-07 | `POST /withdraw` (4 branches) | M3 | P4-04, P4-06 | ☐ |
-| P4-08 | Rescue tasks list/resolve + `POST /complete` | M3 | P4-07 | ☐ |
-| P4-09 | Race / concurrency tests | M3 | P4-07 | ☐ |
-| P4-10 | Privacy/authorization tests incl. "no route lists assignments" | M3 | P4-06 | ☐ |
+| P4-07 | `POST /withdraw` (4 branches) | M3 | P4-04, P4-06 | ✔ |
+| P4-08 | Rescue tasks list/resolve + `POST /complete` | M3 | P4-07 | ✔ |
+| P4-09 | Race / concurrency tests | M3 | P4-07 | ✔ |
+| P4-10 | Privacy/authorization tests incl. "no route lists assignments" | M3 | P4-06 | ✔ |
 | P4-11 | E2E scenarios on dev stack | M4 | P3-09 | ☐ |
 | P4-12 | Regression run + bug triage list | M4 | P4-11 | ☐ |
 
