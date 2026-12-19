@@ -83,10 +83,10 @@ Gates: M0 Foundation · M1 Auth + create/join + deployed skeleton · M2 Core Sec
 | P4-04 | `POST /draw` (one transaction) | M2 | P4-01, P4-03 | ✔ |
 | P4-05 | `GET /integrity` | M2 | P4-04 | ✔ |
 | P4-06 | `GET /reveal` (freeze-then-disclose) | M2 | P4-04 | ✔ |
-| P4-07 | `POST /withdraw` (4 branches) | M3 | P4-04, P4-06 | ☐ |
-| P4-08 | Rescue tasks list/resolve + `POST /complete` | M3 | P4-07 | ☐ |
-| P4-09 | Race / concurrency tests | M3 | P4-07 | ☐ |
-| P4-10 | Privacy/authorization tests incl. "no route lists assignments" | M3 | P4-06 | ☐ |
+| P4-07 | `POST /withdraw` (4 branches) | M3 | P4-04, P4-06 | ✔ |
+| P4-08 | Rescue tasks list/resolve + `POST /complete` | M3 | P4-07 | ✔ |
+| P4-09 | Race / concurrency tests | M3 | P4-07 | ✔ |
+| P4-10 | Privacy/authorization tests incl. "no route lists assignments" | M3 | P4-06 | ✔ |
 | P4-11 | E2E scenarios on dev stack | M4 | P3-09 | ☐ |
 | P4-12 | Regression run + bug triage list | M4 | P4-11 | ☐ |
 
