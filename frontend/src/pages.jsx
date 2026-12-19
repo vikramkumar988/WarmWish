@@ -38,14 +38,236 @@ export function CreateGroupPage() { const nav=useNavigate(); const [form,setForm
 
 export function JoinPage() { const [params]=useSearchParams(); const [token,setToken]=useState(params.get('token')||''); const [displayName,setName]=useState(''); const [error,setError]=useState(''); const [busy,setBusy]=useState(false); const nav=useNavigate(); async function submit(e){e.preventDefault();setBusy(true);setError('');try{const result=await api.joinGroup(token,displayName);nav(`/groups/${result.group.groupId}`);}catch(e){const map={INVALID_INVITE:'That invite link is invalid or expired.',GROUP_NOT_OPEN:'This group is no longer accepting members.',ALREADY_MEMBER:'You already joined this group.',GROUP_FULL:'This group is full.'};setError(map[e.code]||e.message);}finally{setBusy(false);}} return <PageFrame title="You’re invited." subtitle="Add your name and step into the circle."><Card className="form-card"><form onSubmit={submit} className="stack-form"><Input id="inviteToken" label="Invite token" required value={token} onChange={e=>setToken(e.target.value)} placeholder="groupId.inviteCode"/><Input id="joinName" label="Your name in the group" required maxLength={40} value={displayName} onChange={e=>setName(e.target.value)}/>{error&&<p className="inline-error" role="alert">{error}</p>}<Button type="submit" disabled={busy}>{busy?'Joining…':'Join the group'} <ArrowRight size={16}/></Button></form></Card></PageFrame>; }
 
-export function DashboardPage() { const {id}=useParams(); const {data:group,error,busy,refresh}=useAsync(()=>api.getGroup(id),[id]); const members=useAsync(()=>api.listMembers(id),[id]); const integrity=useAsync(()=>api.getIntegrity(id),[id]); const rescue=useAsync(()=>api.listRescueTasks(id),[id]); const [notice,setNotice]=useState(''); const [modal,setModal]=useState(''); const [settings,setSettings]=useState(null); async function doDraw(){try{await api.draw(id);await refresh();await integrity.refresh();setNotice('The names are drawn. Your circle is ready to reveal.');}catch(e){setNotice(e.message);}} if(busy)return <PageFrame title="Opening your circle"><Spinner/></PageFrame>; if(error)return <PageFrame title="Circle unavailable"><ErrorState message={error} onRetry={refresh}/></PageFrame>; const roster=members.data?.members||[]; return <PageFrame title={group.groupName} subtitle={`A little joy for ${roster.length} people.`}><div className="dashboard-grid"><Card className="dashboard-main"><div className="group-card-top"><div><span className="eyebrow">Gift exchange</span><h2>Let the good things begin.</h2></div><StatusBadge status={group.status}/></div><Stepper status={group.status}/><div className="budget-line"><span>Gift budget</span><b>₹{group.budgetMin} – ₹{group.budgetMax}</b></div><div className="member-list"><h3>Your circle <span>{roster.length}</span></h3>{roster.map(m=><div className="member-row" key={m.memberRef}><span className="avatar">{m.displayName?.slice(0,1)?.toUpperCase()}</span><b>{m.displayName}{m.isMe?' (you)':''}</b><span>{m.isOrganizer?'Host':''}</span><span className="progress-chip">{m.hasWishlist?'Wish list ✓':'Wish list ·'}</span></div>)}</div><div className="quick-links"><Link to={`/groups/${id}/wishlist`}>My wishlist <ArrowRight size={14}/></Link><Link to={`/groups/${id}/exclusions`}>Exclusions <ArrowRight size={14}/></Link><Link to={`/groups/${id}/warmth`}>Winter wishes <ArrowRight size={14}/></Link><Link to={`/groups/${id}/kindness`}>Kindness <ArrowRight size={14}/></Link></div><button className="plain-action" onClick={()=>setModal('withdraw')}>Leave this group</button></Card><aside className="dashboard-side"><Card className="side-card"><span className="step-icon"><Gift size={20}/></span><h3>Your surprise</h3><p>{group.status==='OPEN'?'The host will draw names when everyone is ready.':'Your private match is waiting.'}</p>{group.status!=='OPEN'&&<Button as={Link} to={`/groups/${id}/reveal`}>Reveal my match <ArrowRight size={15}/></Button>}</Card><Card className="side-card"><span className="eyebrow">Draw integrity</span><h3>{integrity.data?.integrityReport?'A fair draw, checked.':'No draw yet'}</h3>{integrity.data?.integrityReport&&<><p>{integrity.data.integrityReport.participantCount} participants · {Object.values(integrity.data.integrityReport.checks||{}).filter(Boolean).length} checks passed</p><div className="integrity-list">{Object.entries(integrity.data.integrityReport.checks).map(([name,ok])=><span key={name}>{ok?'✓':'×'} {name.replace(/[A-Z]/g,' $&')}</span>)}</div></>}</Card>{group.isOrganizer&&<Card className="side-card organizer-card"><span className="eyebrow">Host corner</span><h3>Keep the circle cosy.</h3><Button onClick={()=>doDraw()} disabled={group.status!=='OPEN'||roster.length<3}>Draw names</Button>{import.meta.env.VITE_USE_MOCK !== 'false' && <details className="mock-scenarios"><summary>Mock scenario</summary><Button variant="quiet" disabled={group.status!=='OPEN'||roster.length<3} onClick={async()=>{try{await api.simulateScenario(id,'DRAW_CONFLICT');setNotice('Next draw will return DRAW_CONFLICT.');}catch(e){setNotice(e.message);}}}>Force next draw conflict</Button></details>}<button className="plain-action" onClick={()=>setModal('settings')}>Edit group settings</button><button className="plain-action" onClick={async()=>{try{const r=await api.rotateInvite(id);await navigator.clipboard?.writeText(r.inviteToken);setNotice('A fresh invite token was copied.');}catch(e){setNotice(e.message);}}}>Rotate invite token</button>{group.status==='REVEALING'&&<><div className="rescue-list"><h4>Rescue tasks</h4>{(rescue.data?.tasks||[]).map(task=><div className="rescue-item" key={task.taskId}><span>{task.recipientDisplayName} · {task.status}</span>{task.status==='OPEN'&&<button onClick={async()=>{await api.resolveRescueTask(id,task.taskId);rescue.refresh();}}>Resolve</button>}</div>)}{!rescue.data?.tasks?.length&&<small>No rescue gifts to arrange.</small>}</div><p>Arrange any rescue gift offline; this list never shows gift pairings.</p><Button variant="quiet" onClick={async()=>{try{await api.completeGroup(id);await refresh();}catch(e){setNotice(e.message);}}}>Complete exchange</Button></>}</Card>}</aside></div>{notice&&<div className="notice" role="status">{notice}<button onClick={()=>setNotice('')}>Dismiss</button></div>}{modal==='settings'&&<Modal title="Group settings" onClose={()=>setModal('')}><form className="stack-form" onSubmit={async e=>{e.preventDefault();try{await api.updateSettings(id,settings||{});setModal('');refresh();}catch(e){setNotice(e.message);}}}><Input id="editGroupName" label="Group name" value={settings?.groupName??group.groupName} onChange={e=>setSettings({...settings,groupName:e.target.value})}/><Button type="submit">Save settings</Button></form></Modal>}{modal==='withdraw'&&<Modal title="Leave this group?" onClose={()=>setModal('')}><p className="callout">{group.status==='REVEALING'?'The draw is frozen. The host will arrange a rescue gift if needed.':group.status==='DRAWN'?'The draw may need to be regenerated for everyone.':'You will be removed from this gift exchange.'}</p><div className="modal-actions"><Button variant="quiet" onClick={()=>setModal('')}>Stay in group</Button><Button onClick={async()=>{try{const outcome=await api.withdraw(id);setModal('');setNotice(outcome.outcome.replaceAll('_',' ').toLowerCase());}catch(e){setNotice(e.message);setModal('');}}}>Confirm leave</Button></div></Modal>}</PageFrame>; }
+export function DashboardPage() {
+  const { id } = useParams();
+  const { data: group, error, busy, refresh } = useAsync(() => api.getGroup(id), [id]);
+  const members = useAsync(() => api.listMembers(id), [id]);
+  const integrity = useAsync(() => api.getIntegrity(id), [id]);
+  const rescue = useAsync(
+    () => group?.isOrganizer && group.status === 'REVEALING' ? api.listRescueTasks(id) : Promise.resolve({ tasks: [] }),
+    [id, group?.isOrganizer, group?.status],
+  );
+  const [notice, setNotice] = useState('');
+  const [modal, setModal] = useState('');
+  const [settings, setSettings] = useState(null);
+  const [settingsError, setSettingsError] = useState('');
+  const [settingsBusy, setSettingsBusy] = useState(false);
 
-export function WishlistPage() { const {id}=useParams(); const {data,error,busy,refresh}=useAsync(()=>api.getMe(id),[id]); const [items,setItems]=useState([]); const [draft,setDraft]=useState(''); const [notice,setNotice]=useState(''); useEffect(()=>{if(data)setItems(data.wishlist||[]);},[data]); async function save(){try{await api.putWishlist(id,items);setNotice('Your wishlist is saved privately.');}catch(e){setNotice(e.message);}} return <PageFrame title="A few things I’d love." subtitle="Only your Secret Santa can see your wishlist.">{busy?<Spinner/>:error?<ErrorState message={error} onRetry={refresh}/>:<Card className="form-card"><div className="inline-add"><Input id="wishItem" label="Gift idea" maxLength={80} value={draft} onChange={e=>setDraft(e.target.value)} placeholder="A book for slow evenings"/><Button disabled={!draft.trim()||items.length>=20} onClick={()=>{setItems([...items,draft.trim()]);setDraft('');}}>Add <Plus size={15}/></Button></div><div className="wish-list">{items.map((item,i)=><div className="wish-item" key={`${item}-${i}`}><span>✦</span><span>{item}</span><button aria-label={`Remove ${item}`} onClick={()=>setItems(items.filter((_,j)=>j!==i))}><Trash2 size={15}/></button></div>)}</div><div className="form-actions"><span>{items.length}/20 ideas</span><Button onClick={save}>Save wishlist <Check size={15}/></Button></div>{notice&&<p role="status" className="success-copy">{notice}</p>}</Card>}</PageFrame>; }
+  function openSettings() {
+    setSettings({ groupName: group.groupName, budgetMin: String(group.budgetMin), budgetMax: String(group.budgetMax) });
+    setSettingsError('');
+    setModal('settings');
+  }
 
-export function ExclusionsPage() { const {id}=useParams(); const members=useAsync(()=>api.listMembers(id),[id]); const me=useAsync(()=>api.getMe(id),[id]); const [selected,setSelected]=useState([]); const [notice,setNotice]=useState(''); useEffect(()=>{if(me.data)setSelected(me.data.exclusions||[]);},[me.data]); if(members.busy||me.busy)return <PageFrame title="A few gentle boundaries"><Spinner/></PageFrame>; if(members.error||me.error)return <PageFrame title="A few gentle boundaries"><ErrorState message={members.error||me.error}/></PageFrame>; const choices=members.data.members.filter(x=>!x.isMe); return <PageFrame title="A few gentle boundaries." subtitle="Exclusions are private and directed: they only affect your own match."><Card className="form-card"><div className="choice-list">{choices.map(m=><label className="choice-row" key={m.memberRef}><input type="checkbox" checked={selected.includes(m.memberRef)} onChange={e=>setSelected(e.target.checked?[...selected,m.memberRef]:selected.filter(x=>x!==m.memberRef))}/><span>{m.displayName}</span></label>)}</div><p className="callout">Choosing someone means you won’t be matched to give them a gift. It does not change their choices.</p><Button disabled={selected.length>10} onClick={async()=>{try{await api.putExclusions(id,selected);setNotice('Your exclusions are saved.');}catch(e){setNotice(e.message);}}}>Save exclusions</Button>{notice&&<p role="status">{notice}</p>}</Card></PageFrame>; }
+  async function saveSettings(event) {
+    event.preventDefault();
+    const budgetMin = Number(settings.budgetMin);
+    const budgetMax = Number(settings.budgetMax);
+    if (!Number.isInteger(budgetMin) || !Number.isInteger(budgetMax) || budgetMin < 0 || budgetMax > 100000 || budgetMin > budgetMax) {
+      setSettingsError('Enter whole-number budgets where the minimum is no greater than the maximum.');
+      return;
+    }
+    setSettingsBusy(true);
+    setSettingsError('');
+    try {
+      await api.updateSettings(id, { groupName: settings.groupName.trim(), budgetMin, budgetMax });
+      setModal('');
+      await refresh();
+      setNotice('Group settings saved.');
+    } catch (saveError) {
+      setSettingsError(saveError.message);
+    } finally {
+      setSettingsBusy(false);
+    }
+  }
 
-export function RevealPage() { const {id}=useParams(); const [result,setResult]=useState(null); const [busy,setBusy]=useState(false); const [error,setError]=useState(''); async function open(){setBusy(true);setError('');try{const value=await api.reveal(id);setResult(value);if(!value.recipientWithdrawn)confetti({particleCount:100,spread:70,origin:{y:.65},colors:['#5b1a2b','#c9a24b','#b3262e','#fbf4e6']});}catch(e){setError(e.message);}finally{setBusy(false);}} return <PageFrame title={result?'A little surprise, just for you.':'Your gift is waiting.'} subtitle={result?'Keep this secret close.':'When you’re ready, tap the gift to reveal your match.'}><Card className="reveal-card">{!result?<><GiftBox onOpen={open}/>{busy&&<Spinner label="Unwrapping your surprise"/>}</>:result.recipientWithdrawn?<div className="recipient-card"><Heart size={34}/><h2>Plans changed, kindness stays.</h2><p>Your match stepped away. The host will make sure nobody is left out.</p></div>:<div className="recipient-card"><div className="recipient-label">You’re gifting to</div><h2>{result.recipient.displayName}</h2><p className="recipient-budget">Gift budget · ₹{result.budgetMin} – ₹{result.budgetMax}</p><div className="recipient-wishlist"><h3>A few things they’d love</h3>{result.recipient.wishlist?.length?<ul>{result.recipient.wishlist.map((x,i)=><li key={i}>{x}</li>)}</ul>:<p>No wishlist shared. A thoughtful surprise is perfect.</p>}{result.recipient.winterWishText&&<p className="callout">Their winter wish: “{result.recipient.winterWishText}”</p>}</div></div>}{error&&<p className="inline-error" role="alert">{error}</p>}{result&&<Button as={Link} to={`/groups/${id}`}>Back to your group <ArrowRight size={15}/></Button>}</Card><p className="privacy-caption">Your match is private. Only you see this reveal.</p></PageFrame>; }
+  async function doDraw() {
+    try {
+      await api.draw(id);
+      await refresh();
+      await integrity.refresh();
+      setNotice('The names are drawn. Your circle is ready to reveal.');
+    } catch (drawError) {
+      setNotice(drawError.message);
+    }
+  }
 
+  if (busy) return <PageFrame title="Opening your circle"><Spinner /></PageFrame>;
+  if (error) return <PageFrame title="Circle unavailable"><ErrorState message={error} onRetry={refresh} /></PageFrame>;
+  if (members.busy) return <PageFrame title="Opening your circle"><Spinner label="Gathering your circle" /></PageFrame>;
+  if (members.error) return <PageFrame title="Members unavailable"><ErrorState message={members.error} onRetry={members.refresh} /></PageFrame>;
+
+  const roster = members.data?.members || [];
+  const report = integrity.data?.integrityReport;
+  return <PageFrame title={group.groupName} subtitle={`A little joy for ${roster.length} people.`}>
+    <div className="dashboard-grid">
+      <Card className="dashboard-main">
+        <div className="group-card-top"><div><span className="eyebrow">Gift exchange</span><h2>Let the good things begin.</h2></div><StatusBadge status={group.status} /></div>
+        <Stepper status={group.status} />
+        <div className="budget-line"><span>Gift budget</span><b>₹{group.budgetMin} – ₹{group.budgetMax}</b></div>
+        <div className="member-list"><h3>Your circle <span>{roster.length}</span></h3>
+          {roster.map(member => <div className="member-row" key={member.memberRef}>
+            <span className="avatar">{member.displayName?.slice(0, 1)?.toUpperCase()}</span>
+            <b>{member.displayName}{member.isMe ? ' (you)' : ''}</b>
+            <span>{member.isOrganizer ? 'Host' : ''}</span>
+            <span className="progress-chip">{member.hasWishlist ? 'Wishlist ✓' : 'Wishlist ·'}</span>
+            <span className="progress-chip">{member.hasExclusions ? 'Exclusions ✓' : 'Exclusions ·'}</span>
+          </div>)}
+        </div>
+        <div className="quick-links">
+          <Link to={`/groups/${id}/wishlist`}>My wishlist <ArrowRight size={14} /></Link>
+          <Link to={`/groups/${id}/exclusions`}>Exclusions <ArrowRight size={14} /></Link>
+          <Link to={`/groups/${id}/warmth`}>Winter wishes <ArrowRight size={14} /></Link>
+          <Link to={`/groups/${id}/kindness`}>Kindness <ArrowRight size={14} /></Link>
+        </div>
+        <button className="plain-action" onClick={() => setModal('withdraw')}>Leave this group</button>
+      </Card>
+      <aside className="dashboard-side">
+        <Card className="side-card"><span className="step-icon"><Gift size={20} /></span><h3>Your surprise</h3>
+          <p>{group.status === 'OPEN' ? 'The host will draw names when everyone is ready.' : 'Your private match is waiting.'}</p>
+          {group.status !== 'OPEN' && <Button as={Link} to={`/groups/${id}/reveal`}>Reveal my match <ArrowRight size={15} /></Button>}
+        </Card>
+        <Card className="side-card"><span className="eyebrow">Draw integrity</span><h3>{report ? 'A fair draw, checked.' : 'No draw yet'}</h3>
+          {report && <><p>{report.participantCount} participants · {Object.values(report.checks || {}).filter(Boolean).length} checks passed</p>
+            <div className="integrity-list">{Object.entries(report.checks || {}).map(([name, passed]) => <span key={name}>{passed ? '✓' : '×'} {name.replace(/[A-Z]/g, ' $&')}</span>)}</div></>}
+        </Card>
+        {group.isOrganizer && <Card className="side-card organizer-card"><span className="eyebrow">Host corner</span><h3>Keep the circle cosy.</h3>
+          <Button onClick={doDraw} disabled={group.status !== 'OPEN' || roster.length < 3}>Draw names</Button>
+          {import.meta.env.VITE_USE_MOCK !== 'false' && <details className="mock-scenarios"><summary>Mock scenario</summary>
+            <Button variant="quiet" disabled={group.status !== 'OPEN' || roster.length < 3} onClick={async () => { try { await api.simulateScenario(id, 'DRAW_CONFLICT'); setNotice('Next draw will return DRAW_CONFLICT.'); } catch (scenarioError) { setNotice(scenarioError.message); } }}>Force next draw conflict</Button>
+          </details>}
+          <button className="plain-action" onClick={openSettings} disabled={group.status !== 'OPEN'}>Edit group settings</button>
+          <button className="plain-action" onClick={async () => { try { const result = await api.rotateInvite(id); await navigator.clipboard?.writeText(result.inviteToken); setNotice('A fresh invite token was copied.'); } catch (rotateError) { setNotice(rotateError.message); } }} disabled={group.status !== 'OPEN'}>Rotate invite token</button>
+          {group.status === 'REVEALING' && <><div className="rescue-list"><h4>Rescue tasks</h4>
+            {(rescue.data?.tasks || []).map(task => <div className="rescue-item" key={task.taskId}><span>{task.recipientDisplayName} · {task.status}</span>{task.status === 'OPEN' && <button onClick={async () => { try { await api.resolveRescueTask(id, task.taskId); await rescue.refresh(); } catch (taskError) { setNotice(taskError.message); } }}>Resolve</button>}</div>)}
+            {!rescue.data?.tasks?.length && <small>No rescue gifts to arrange.</small>}
+          </div><p>Arrange any rescue gift offline; this list never shows gift pairings.</p>
+            <Button variant="quiet" onClick={async () => { try { await api.completeGroup(id); await refresh(); } catch (completeError) { setNotice(completeError.message); } }}>Complete exchange</Button>
+          </>}
+        </Card>}
+      </aside>
+    </div>
+    {notice && <div className="notice" role="status">{notice}<button onClick={() => setNotice('')}>Dismiss</button></div>}
+    {modal === 'settings' && <Modal title="Group settings" onClose={() => setModal('')}><form className="stack-form" onSubmit={saveSettings}>
+      <Input id="editGroupName" label="Group name" required minLength={3} maxLength={60} value={settings?.groupName ?? ''} onChange={event => setSettings({ ...settings, groupName: event.target.value })} />
+      <div className="two-fields">
+        <Input id="editBudgetMin" label="Minimum budget (₹)" type="number" min="0" max="100000" step="1" required value={settings?.budgetMin ?? ''} onChange={event => setSettings({ ...settings, budgetMin: event.target.value })} />
+        <Input id="editBudgetMax" label="Maximum budget (₹)" type="number" min="0" max="100000" step="1" required value={settings?.budgetMax ?? ''} onChange={event => setSettings({ ...settings, budgetMax: event.target.value })} />
+      </div>
+      {settingsError && <p className="inline-error" role="alert">{settingsError}</p>}
+      <Button type="submit" disabled={settingsBusy}>{settingsBusy ? 'Saving…' : 'Save settings'}</Button>
+    </form></Modal>}
+    {modal === 'withdraw' && <Modal title="Leave this group?" onClose={() => setModal('')}>
+      <p className="callout">{group.status === 'REVEALING' ? 'The draw is frozen. The host will arrange a rescue gift if needed.' : group.status === 'DRAWN' ? 'The draw may need to be regenerated for everyone.' : 'You will be removed from this gift exchange.'}</p>
+      <div className="modal-actions"><Button variant="quiet" onClick={() => setModal('')}>Stay in group</Button>
+        <Button onClick={async () => { try { const result = await api.withdraw(id); setModal(''); setNotice(result.outcome.replaceAll('_', ' ').toLowerCase()); } catch (withdrawError) { setNotice(withdrawError.message); setModal(''); } }}>Confirm leave</Button>
+      </div>
+    </Modal>}
+  </PageFrame>;
+}
+
+export function WishlistPage() {
+  const { id } = useParams();
+  const me = useAsync(() => api.getMe(id), [id]);
+  const group = useAsync(() => api.getGroup(id), [id]);
+  const [items, setItems] = useState([]);
+  const [draft, setDraft] = useState('');
+  const [notice, setNotice] = useState('');
+  useEffect(() => { if (me.data) setItems(me.data.wishlist || []); }, [me.data]);
+  const readOnly = group.data?.status === 'COMPLETED';
+  async function save() {
+    try { await api.putWishlist(id, items); setNotice('Your wishlist is saved privately.'); }
+    catch (saveError) { setNotice(saveError.message); }
+  }
+  if (me.busy || group.busy) return <PageFrame title="A few things I’d love."><Spinner /></PageFrame>;
+  if (me.error || group.error) return <PageFrame title="Wishlist unavailable"><ErrorState message={me.error || group.error} onRetry={me.error ? me.refresh : group.refresh} /></PageFrame>;
+  return <PageFrame title="A few things I’d love." subtitle="Only your Secret Santa can see your wishlist.">
+    <Card className="form-card">
+      {readOnly ? <p className="callout">This exchange is complete, so your wishlist is read-only.</p> : <div className="inline-add">
+        <Input id="wishItem" label="Gift idea" maxLength={LIMITS.wishlist.itemMax} value={draft} onChange={event => setDraft(event.target.value)} placeholder="A book for slow evenings" />
+        <Button disabled={!draft.trim() || items.length >= LIMITS.wishlist.maxItems} onClick={() => { setItems([...items, draft.trim()]); setDraft(''); }}>Add <Plus size={15} /></Button>
+      </div>}
+      <div className="wish-list">{items.map((item, index) => <div className="wish-item" key={`${item}-${index}`}><span>✦</span><span>{item}</span>
+        {!readOnly && <button aria-label={`Remove ${item}`} onClick={() => setItems(items.filter((_, itemIndex) => itemIndex !== index))}><Trash2 size={15} /></button>}
+      </div>)}</div>
+      {!readOnly && <div className="form-actions"><span>{items.length}/{LIMITS.wishlist.maxItems} ideas</span><Button onClick={save}>Save wishlist <Check size={15} /></Button></div>}
+      {notice && <p role="status" className="success-copy">{notice}</p>}
+    </Card>
+  </PageFrame>;
+}
+
+export function ExclusionsPage() {
+  const { id } = useParams();
+  const members = useAsync(() => api.listMembers(id), [id]);
+  const me = useAsync(() => api.getMe(id), [id]);
+  const group = useAsync(() => api.getGroup(id), [id]);
+  const [selected, setSelected] = useState([]);
+  const [notice, setNotice] = useState('');
+  useEffect(() => { if (me.data) setSelected(me.data.exclusions || []); }, [me.data]);
+  if (members.busy || me.busy || group.busy) return <PageFrame title="A few gentle boundaries"><Spinner /></PageFrame>;
+  if (members.error || me.error || group.error) return <PageFrame title="A few gentle boundaries"><ErrorState message={members.error || me.error || group.error} onRetry={members.error ? members.refresh : me.error ? me.refresh : group.refresh} /></PageFrame>;
+
+  const readOnly = group.data.status !== 'OPEN';
+  const choices = members.data.members.filter(member => !member.isMe);
+  return <PageFrame title="A few gentle boundaries." subtitle="Exclusions are private and directed: they only affect your own match.">
+    <Card className="form-card">
+      {readOnly && <p className="callout">The draw has started, so exclusions are read-only.</p>}
+      <div className="choice-list">{choices.map(member => {
+        const checked = selected.includes(member.memberRef);
+        const limitReached = !checked && selected.length >= LIMITS.exclusions.maxItems;
+        return <label className="choice-row" key={member.memberRef}>
+          <input type="checkbox" checked={checked} disabled={readOnly || limitReached} onChange={event => setSelected(event.target.checked ? [...selected, member.memberRef] : selected.filter(ref => ref !== member.memberRef))} />
+          <span>{member.displayName}</span>
+        </label>;
+      })}</div>
+      <p className="callout">Choosing someone means you won’t be matched to give them a gift. It does not change their choices.</p>
+      {!readOnly && <><div className="form-actions"><span>{selected.length}/{LIMITS.exclusions.maxItems} people</span>
+        <Button onClick={async () => { try { await api.putExclusions(id, selected); setNotice('Your exclusions are saved.'); } catch (saveError) { setNotice(saveError.message); } }}>Save exclusions</Button>
+      </div>{notice && <p role="status">{notice}</p>}</>}
+    </Card>
+  </PageFrame>;
+}
+
+export function RevealPage() {
+  const { id } = useParams();
+  const [result, setResult] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [boxOpened, setBoxOpened] = useState(false);
+  const [error, setError] = useState('');
+
+  async function open() {
+    setBoxOpened(true);
+    setBusy(true);
+    setError('');
+    try {
+      const value = await api.reveal(id);
+      setResult(value);
+      if (!value.recipientWithdrawn) confetti({ particleCount: 100, spread: 70, origin: { y: .65 }, colors: ['#5b1a2b', '#c9a24b', '#b3262e', '#fbf4e6'] });
+    } catch (revealError) {
+      setBoxOpened(false);
+      setError(revealError.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return <PageFrame title={result ? 'A little surprise, just for you.' : 'Your gift is waiting.'} subtitle={result ? 'Keep this secret close.' : 'When you’re ready, tap the gift to reveal your match.'}>
+    <Card className="reveal-card">
+      {!result ? <><GiftBox onOpen={open} opened={boxOpened} />{busy && <Spinner label="Unwrapping your surprise" />}</>
+        : result.recipientWithdrawn ? <div className="recipient-card"><Heart size={34} /><h2>Plans changed, kindness stays.</h2><p>Your match stepped away. The host will make sure nobody is left out.</p></div>
+          : <div className="recipient-card"><div className="recipient-label">You’re gifting to</div><h2>{result.recipient.displayName}</h2>
+            <p className="recipient-budget">Gift budget · ₹{result.budgetMin} – ₹{result.budgetMax}</p>
+            <div className="recipient-wishlist"><h3>A few things they’d love</h3>
+              {result.recipient.wishlist?.length ? <ul>{result.recipient.wishlist.map((item, index) => <li key={index}>{item}</li>)}</ul> : <p>No wishlist shared. A thoughtful surprise is perfect.</p>}
+              {result.recipient.winterWishText && <p className="callout">Their winter wish: “{result.recipient.winterWishText}”</p>}
+            </div>
+          </div>}
+      {error && <p className="inline-error" role="alert">{error}</p>}
+      {result && <Button as={Link} to={`/groups/${id}`}>Back to your group <ArrowRight size={15} /></Button>}
+    </Card>
+    <p className="privacy-caption">Your match is private. Only you see this reveal.</p>
+  </PageFrame>;
+}
 export function WarmthPage() { const {id}=useParams(); const me=useAsync(()=>api.getMe(id),[id]); const others=useAsync(()=>api.getWishes(id),[id]); const [text,setText]=useState(''); const [notice,setNotice]=useState(''); useEffect(()=>{if(me.data)setText(me.data.winterWish?.text||'');},[me.data]); return <PageFrame title="A little winter warmth." subtitle="Small wishes, quietly made possible.">{me.busy||others.busy?<Spinner/>:(me.error||others.error)?<ErrorState message={me.error||others.error}/>:<><Card className="form-card"><span className="eyebrow">My winter wish</span><textarea className="wish-textarea" maxLength={140} value={text} disabled={me.data.winterWish?.status==='PLEDGED'} onChange={e=>setText(e.target.value)} placeholder="Something small that would make winter brighter…"/><div className="form-actions"><span>{text.length}/140 {me.data.winterWish?.status==='PLEDGED'?'· already pledged':''}</span><Button disabled={me.data.winterWish?.status==='PLEDGED'} onClick={async()=>{try{await api.putWish(id,{text:text||null});setNotice('Your wish is saved.');me.refresh();}catch(e){setNotice(e.message);}}}>Save wish</Button></div></Card><div className="section-heading warmth-heading"><span className="eyebrow">Pass a little warmth on</span><h2>Someone’s small wish.</h2><p>Pledges are anonymous. The wisher never sees who made one.</p></div><div className="group-grid">{others.data.wishes.map(w=><Card className="wish-card" key={w.memberRef}><span className="avatar">{w.displayName.slice(0,1)}</span><span className="eyebrow">A wish from {w.displayName}</span><p>“{w.text}”</p><Button variant="quiet" disabled={w.status==='PLEDGED'&&!w.pledgedByMe} onClick={async()=>{try{await api.pledgeWish(id,w.memberRef,!w.pledgedByMe);others.refresh();}catch(e){setNotice(e.message);}}}>{w.pledgedByMe?'Unpledge':w.status==='PLEDGED'?'Already pledged':'I can help'}</Button></Card>)}</div>{notice&&<p className="success-copy" role="status">{notice}</p>}</>}</PageFrame>; }
 
 export function KindnessPage() { const {id}=useParams(); const {data,error,busy,refresh}=useAsync(()=>api.getKindness(id),[id]); const completed=data?.completedChallengeIds||[]; return <PageFrame title="Kindness looks good on you." subtitle="Small acts make the season warmer. This progress is just for you.">{busy?<Spinner/>:error?<ErrorState message={error} onRetry={refresh}/>:<div className="kindness-grid">{KINDNESS_CHALLENGES.map((task,index)=>{const done=completed.includes(task.id);return <Card className={`kindness-card ${done?'is-done':''}`} key={task.id}><span className="step-number">0{index+1}</span><span className="step-icon"><Heart size={18}/></span><h3>{task.title}</h3><Button variant={done?'quiet':'primary'} onClick={async()=>{await api.completeChallenge(id,task.id);refresh();}}>{done?<><Check size={15}/> Done</>:'Mark as done'}</Button></Card>;})}</div>}</PageFrame>; }

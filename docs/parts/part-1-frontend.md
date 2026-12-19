@@ -91,10 +91,10 @@ Accessible: labels on inputs, focus states, button text for icon-only controls, 
 - [x] **P1-08** My groups list
 
 **M2**
-- [ ] **P1-09** Group dashboard (members, status stepper, organizer settings/rotate invite)
-- [ ] **P1-10** Wishlist page
-- [ ] **P1-11** Exclusions page
-- [ ] **P1-12** Reveal page (tap-to-reveal, gift animation, confetti, `recipientWithdrawn`)
+- [x] **P1-09** Group dashboard (members, status stepper, organizer settings/rotate invite)
+- [x] **P1-10** Wishlist page
+- [x] **P1-11** Exclusions page
+- [x] **P1-12** Reveal page (tap-to-reveal, gift animation, confetti, `recipientWithdrawn`)
 
 **M3**
 - [ ] **P1-13** Draw button + Draw Integrity panel (+ error mapping for `NO_VALID_MATCHING`, `NOT_ENOUGH_PARTICIPANTS`, `DRAW_CONFLICT` with retry)
