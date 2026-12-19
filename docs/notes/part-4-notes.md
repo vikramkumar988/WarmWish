@@ -99,3 +99,26 @@ python -m pytest -q
 ```
 
 The M2 five-user dev-stack checkpoint (create → join → draw → reveal) still requires a live-stack smoke run; these local tests use moto and do not claim that deployment checkpoint is complete.
+
+## M3 — withdraw, lifecycle, race, and privacy tests (P4-07–P4-10)
+
+Implemented on branch `part-4-M3`, based on `main` (`39be80a`).
+
+| Task | Files | Notes |
+|---|---|---|
+| P4-07 | `backend/handlers/withdraw.py`, `backend/tests/draw/test_withdraw_handlers.py` | Handles all 4 withdrawal branches (`REMOVED_BEFORE_DRAW` in `OPEN`, `REDRAWN` in `DRAWN` ignoring exclusions pointing at leaver, `DRAW_INVALIDATED` fallback when `< 3` remaining or `NoValidMatching`, and `FROZEN_RESCUE_CREATED` in `REVEALING` leaving all assignment rows untouched and creating `ORPHANED_RECIPIENT` tasks for active recipients only). Retries up to 3 times on `TransactionCanceled`, blocks organizer (`409 ORGANIZER_CANNOT_WITHDRAW`), blocks `COMPLETED` (`409 INVALID_GROUP_STATE`), and confirms withdrawn users get `404 NOT_FOUND` and cannot rejoin (`409 ALREADY_MEMBER`). |
+| P4-08 | `backend/handlers/lifecycle.py`, `backend/tests/draw/test_lifecycle_handlers.py` | Implements organizer-only `list_rescue_tasks`, idempotent race-safe `resolve_rescue_task`, and conditional `complete_group` (`REVEALING -> COMPLETED`). |
+| P4-09 | `backend/tests/draw/test_race_conditions.py` | Covers join/exclusions/withdraw-on-OPEN racing a draw (`409 DRAW_CONFLICT`, zero partial rows), two concurrent draws, double reveal recovery, reveal vs redraw (reveal wins and freezes assignments), and simultaneous withdrawals in `REVEALING` preserving both rescue tasks. |
+| P4-10 | `backend/tests/draw/test_privacy_and_authz.py` | Covers `GET /reveal` tamper resistance (query/body/path overrides ignored), organizer reveal scoping, static `app.ROUTES` check (no list-assignments route), static `assignments_store` import isolation, and `401`/`404`/`403` enforcement across all 7 Part 4 routes via `app.lambda_handler`. |
+
+### Verification evidence (2026-12-19, M3 P4-07–P4-10)
+
+From `backend`:
+
+```text
+.venv/bin/python -m pytest tests/matching tests/draw -v --tb=short
+61 passed in 4.52s
+
+.venv/bin/python -m pytest -q
+157 passed in 10.61s
+```
