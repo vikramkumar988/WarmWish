@@ -22,10 +22,10 @@ Gates: M0 Foundation · M1 Auth + create/join + deployed skeleton · M2 Core Sec
 | P1-10 | Wishlist page | M2 | P1-09 | ✔ |
 | P1-11 | Exclusions page (directed, memberRef) | M2 | P1-09 | ✔ |
 | P1-12 | Reveal page (tap-to-reveal, animation, confetti) | M2 | P1-09 | ✔ |
-| P1-13 | Draw button + Draw Integrity panel | M3 | P4-04, P4-05 | ☐ |
-| P1-14 | Withdraw flow, rescue-task panel, complete | M3 | P4-07, P4-08 | ☐ |
-| P1-15 | Winter Warmth page | M3 | P2-11 | ☐ |
-| P1-16 | Kindness page | M3 | P2-12 | ☐ |
+| P1-13 | Draw button + Draw Integrity panel | M3 | P4-04, P4-05 | ✔ |
+| P1-14 | Withdraw flow, rescue-task panel, complete | M3 | P4-07, P4-08 | ✔ |
+| P1-15 | Winter Warmth page | M3 | P2-11 | ✔ |
+| P1-16 | Kindness page | M3 | P2-12 | ✔ |
 | P1-17 | Snowfall, reduced motion, loading/error states | M4 | – | ☐ |
 | P1-18 | Responsive pass + screenshots for README | M4 | P1-09..16 | ☐ |
 | P1-19 | Real-API integration complete, prod build verified | M4 | P3-13 | ☐ |
@@ -44,8 +44,8 @@ Gates: M0 Foundation · M1 Auth + create/join + deployed skeleton · M2 Core Sec
 | P2-08 | `GET /members` | M1 | P2-06 | ✔ |
 | P2-09 | `PUT /wishlist`, `PUT /exclusions` | M2 | P2-08 | ✔ |
 | P2-10 | `PUT /settings`, `POST /invite` | M2 | P2-06 | ✔ |
-| P2-11 | `PUT /wish` (own + pledge), `GET /wishes` | M3 | P2-08 | ☐ |
-| P2-12 | `GET/POST /kindness` | M3 | P2-03 | ☐ |
+| P2-11 | `PUT /wish` (own + pledge), `GET /wishes` | M3 | P2-08 | ✔ |
+| P2-12 | `GET/POST /kindness` | M3 | P2-03 | ✔ |
 | P2-13 | Handler tests complete (happy, 400, 403, 404, 409) | M4 | per handler | ☐ |
 | P2-14 | Log/response privacy review | M4 | P2-13 | ☐ |
 
