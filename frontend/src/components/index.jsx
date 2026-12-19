@@ -21,9 +21,9 @@ export function Stepper({ status = 'OPEN' }) {
   </ol>;
 }
 
-export function Spinner({ label = 'Loading' }) { return <span className="spinner-wrap" role="status"><span className="spinner" /><span>{label}</span></span>; }
-export function ErrorState({ title = 'That didn’t work', message, onRetry }) { return <div className="state-panel" role="alert"><h2>{title}</h2><p>{message}</p>{onRetry && <Button onClick={onRetry}>Try again</Button>}</div>; }
-export function EmptyState({ title, children }) { return <div className="state-panel"><span className="empty-mark">✦</span><h2>{title}</h2><p>{children}</p></div>; }
+export function Spinner({ label = 'Loading' }) { return <span className="spinner-wrap" role="status" aria-live="polite"><span className="spinner" aria-hidden="true" /><span>{label}</span></span>; }
+export function ErrorState({ title = 'That didn’t work', message, onRetry }) { return <div className="state-panel" role="alert"><h2>{title}</h2><p>{message || 'Please try again.'}</p>{onRetry && <Button onClick={onRetry}>Try again</Button>}</div>; }
+export function EmptyState({ title, children }) { return <div className="state-panel" role="status"><span className="empty-mark" aria-hidden="true">✦</span><h2>{title}</h2><p>{children}</p></div>; }
 
 export function Modal({ title, children, onClose }) { return <div className="modal-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) onClose?.(); }}><section className="modal" role="dialog" aria-modal="true" aria-label={title}><button className="modal-close" type="button" aria-label="Close" onClick={onClose}>×</button><h2>{title}</h2>{children}</section></div>; }
 

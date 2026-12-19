@@ -144,6 +144,21 @@ def test_missing_jwt_on_a_real_route_is_401(capsys):
     assert "forged" not in capsys.readouterr().out
 
 
+def test_error_response_sanitizes_request_id_and_never_echoes_private_input(capsys):
+    event = make_event("POST /groups", "user-1", body={
+        "wishlist": WISHLIST,
+        "inviteCode": SECRET,
+        "assignment": ASSIGNMENT,
+    })
+    event["requestContext"]["requestId"] = "req-1\r\ninjected"
+    monkey_response = lambda_handler(event, None)
+    body = json.loads(monkey_response["body"])
+    assert body["error"]["requestId"] == "req-1injected"
+    for private_value in (WISHLIST, SECRET, ASSIGNMENT):
+        assert private_value not in monkey_response["body"]
+        assert private_value not in capsys.readouterr().out
+
+
 def test_ok_helper_still_used_by_doubles():
     response = ok({"ok": True})
     assert json.loads(response["body"])["data"]["ok"] is True

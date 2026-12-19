@@ -98,7 +98,7 @@ def error_response(err: ApiError, request_id: str) -> dict[str, Any]:
     error_body: dict[str, Any] = {
         "code": err.code,
         "message": err.message,
-        "requestId": request_id,
+        "requestId": request_id.replace("\r", "").replace("\n", "")[:200] or "unknown",
     }
     if err.details is not None:
         error_body["details"] = err.details
