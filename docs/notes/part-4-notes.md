@@ -73,4 +73,29 @@ tests/draw/test_draw_helpers.py::test_execute_draw_transaction_commits_atomicall
 
 - `compute_matching` and `validate_matching` match the frozen signatures in `docs/INTERFACES.md` §11.
 - `assignments_store.py` and `draw_service.py` are ready for M2 (`handlers/draw.py`, `handlers/reveal.py`) and M3 (`handlers/withdraw.py`).
-- P4-04 onward (handlers + race/privacy/E2E tests) are not implemented yet.
+- P4-07 onward (withdrawal, rescue, and lifecycle work) remains for M3.
+
+## M2 — draw, integrity, and reveal (P4-04–P4-06)
+
+Implemented on branch `part-4/p4-m2-draw-reveal`, based on `main` after P2-09/P2-10 were merged.
+
+| Task | Files | Notes |
+|---|---|---|
+| P4-04 | `backend/handlers/draw.py` | Organizer-only draw while the group is OPEN; uses consistent member reads, validates a complete matching, then delegates the assignments and group transition to the existing single DynamoDB transaction. Stale input/draw versions return `DRAW_CONFLICT`. |
+| P4-05 | `backend/handlers/draw.py` | Any ACTIVE member can read the integrity report. The response is allow-listed to the six public checks and contains no assignment mapping; before draw or after invalidation it is `null`. |
+| P4-06 | `backend/handlers/reveal.py` | Reads only the caller’s own assignment. First reveal conditionally freezes DRAWN→REVEALING before returning the recipient; a raced redraw causes one consistent reread/retry. Withdrawn recipients expose no wishlist or Winter Wish text. |
+| Tests | `backend/tests/draw/test_draw_handlers.py`, `backend/tests/draw/test_reveal_handlers.py` | Covers atomic success/rollback, organizer and membership authorization, impossible draws, report privacy, reveal privacy/idempotency, withdrawn recipient privacy, missing assignments, and redraw/reveal race recovery. |
+
+### Verification evidence (2026-12-19)
+
+From `backend` using Python 3.12:
+
+```text
+python -m pytest tests/draw -q
+18 passed in 18.57s
+
+python -m pytest -q
+129 passed in 80.45s
+```
+
+The M2 five-user dev-stack checkpoint (create → join → draw → reveal) still requires a live-stack smoke run; these local tests use moto and do not claim that deployment checkpoint is complete.
