@@ -97,10 +97,10 @@ Accessible: labels on inputs, focus states, button text for icon-only controls, 
 - [x] **P1-12** Reveal page (tap-to-reveal, gift animation, confetti, `recipientWithdrawn`)
 
 **M3**
-- [ ] **P1-13** Draw button + Draw Integrity panel (+ error mapping for `NO_VALID_MATCHING`, `NOT_ENOUGH_PARTICIPANTS`, `DRAW_CONFLICT` with retry)
-- [ ] **P1-14** Withdraw flow, rescue-task panel, complete group
-- [ ] **P1-15** Winter Warmth page
-- [ ] **P1-16** Kindness page
+- [x] **P1-13** Draw button + Draw Integrity panel (+ error mapping for `NO_VALID_MATCHING`, `NOT_ENOUGH_PARTICIPANTS`, `DRAW_CONFLICT` with retry)
+- [x] **P1-14** Withdraw flow, rescue-task panel, complete group
+- [x] **P1-15** Winter Warmth page
+- [x] **P1-16** Kindness page
 
 **M4**
 - [ ] **P1-17** Reduced motion, loading/empty/error states everywhere
