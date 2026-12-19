@@ -57,17 +57,17 @@ Validate with `sam validate --lint` and `sam build`. Deploy dev first: `sam depl
 
 ## 8. Security test suite (D-40) — `scripts/security/` (you own)
 Run against the deployed **dev** stack with two real users (A organizer, B member) and a third outsider C:
-- [ ] No/garbled/expired JWT → 401 on every route.
-- [ ] Outsider C → **404** on every group route (all 21).
-- [ ] B cannot read A's wishlist/exclusions via any endpoint; `GET /members` leaks no private keys.
-- [ ] B tampers with `{id}`, injects `sub`/`userSub`/`giverSub` in query or body → never receives anyone else's assignment.
-- [ ] `GET /reveal` returns only the caller's recipient; A (organizer) gets their own, not B's.
-- [ ] No route returns a list of assignments (enumerate the route table).
-- [ ] Non-organizer calling draw/settings/invite/complete/rescue → 403.
-- [ ] Withdrawn user → 404 everywhere.
-- [ ] CORS: request from a foreign origin gets no `Access-Control-Allow-Origin`.
-- [ ] Throttle: burst on `/join` eventually returns 429.
-- [ ] Logs: after the run, scan the Lambda log group for tokens, invite codes, wishlist text, `sub`s paired with assignments (must find none).
+- [x] No/garbled/expired JWT → 401 on every route, including a Cognito-signed token after its five-minute expiry.
+- [x] Outsider C → **404** on the 19 group-scoped routes; the two global `/groups` routes only require authentication, and `/join` succeeds only with a valid invite (invalid invite → 404).
+- [x] B cannot read A's wishlist/exclusions via any endpoint; `GET /members` leaks no private keys.
+- [x] B tampers with `{id}`, injects `sub`/`userSub`/`giverSub` in query or body → never receives anyone else's assignment.
+- [x] `GET /reveal` returns only the caller's recipient; A (organizer) gets their own, not B's.
+- [x] No route returns a list of assignments (enumerate the route table).
+- [x] Non-organizer calling draw/settings/invite/complete/rescue → 403.
+- [x] Withdrawn user → **404** on group-scoped resources; rejoining returns the contract's `409 ALREADY_MEMBER`.
+- [x] CORS: request from a foreign origin gets no `Access-Control-Allow-Origin`.
+- [x] Throttle: burst on `/join` eventually returns 429.
+- [x] Logs: after the run, scan the Lambda log group for tokens, invite codes, wishlist text, `sub`s paired with assignments (must find none).
 Paste results into your notes (D-59).
 
 ## 9. Observability
@@ -90,9 +90,9 @@ On PR and push to `main`: backend `pip install -r requirements-dev.txt && pytest
 
 Production deployment is P3-13 (M4), after the M3 exit; P3-05 for M1 is complete when the dev stack is deployed.
 **M2** — [x] **P3-08** seed script · [x] **P3-09** smoke test (live five-user dev flow passed; evidence in `docs/notes/part-3-notes.md`)
-**M3** — [ ] **P3-10** security suite · [ ] **P3-11** alarms + Logs Insights query · [ ] **P3-12** *(stretch)* split Lambda into `CoreFunction` (no Assignments access) and `AssignmentsFunction` (draw/reveal/withdraw/complete) from the same code (D-18)
-**M4** — [ ] **P3-13** production deploy · [ ] **P3-14** api-documentation · [ ] **P3-15** README · [ ] **P3-16** AWS screenshots · [ ] **P3-17** public repo/URL verification · [ ] **P3-18** demo script
-**Ongoing** — [ ] **P3-19** refresh `task.md`, merge PRs, apply contract changes
+**M3** — [x] **P3-10** security suite · [x] **P3-11** alarms + Logs Insights query · [ ] **P3-12** *(stretch)* split Lambda into `CoreFunction` (no Assignments access) and `AssignmentsFunction` (draw/reveal/withdraw/complete) from the same code (D-18)
+**M4** — [x] **P3-13** production deploy · [x] **P3-14** api-documentation · [ ] **P3-15** README (demo recording URL still required by the README checklist) · [ ] **P3-16** AWS screenshots (console evidence still required) · [x] **P3-17** public repo/URL verification · [x] **P3-18** demo script and recording plan
+**Ongoing** — [x] **P3-19** refresh `task.md`, merge PRs, apply contract changes
 
 ## 13. Acceptance criteria
 - `sam deploy` works from a clean checkout; `sam validate --lint` passes.

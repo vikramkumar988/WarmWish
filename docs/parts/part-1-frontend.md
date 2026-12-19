@@ -103,9 +103,9 @@ Accessible: labels on inputs, focus states, button text for icon-only controls, 
 - [x] **P1-16** Kindness page
 
 **M4**
-- [ ] **P1-17** Reduced motion, loading/empty/error states everywhere
-- [ ] **P1-18** Mobile (≈ 375px) + desktop pass; capture screenshots (landing, create, dashboard, integrity panel, reveal, warmth) for Part 3
-- [ ] **P1-19** Real-API integration finished (`VITE_USE_MOCK=false`), production build verified on the Amplify URL
+- [x] **P1-17** Reduced motion, loading/empty/error states everywhere
+- [x] **P1-18** Mobile (≈ 375px) + desktop pass; capture screenshots (landing, create, dashboard, integrity panel, reveal, warmth) for Part 3
+- [x] **P1-19** Real-API integration finished (`VITE_USE_MOCK=false`), production build verified on the Amplify URL
 
 ## 9. Acceptance criteria
 - `npm run build` and lint pass; no console errors on the main flows.

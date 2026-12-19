@@ -42,15 +42,19 @@ function wishErrorMessage(error) {
 }
 
 export function Shell() {
-  const [user, setUser] = useState(undefined); const location = useLocation(); const navigate = useNavigate();
-  useEffect(() => { auth.currentUser().then(setUser); }, []);
+  const [user, setUser] = useState(undefined); const [sessionError, setSessionError] = useState(''); const location = useLocation(); const navigate = useNavigate();
+  const loadUser = async () => { setSessionError(''); try { setUser(await auth.currentUser()); } catch (error) { setSessionError(error.message || 'Your session could not be checked. Please try again.'); } };
+  useEffect(() => { loadUser();
+  }, []);
   const mock = import.meta.env.VITE_USE_MOCK !== 'false';
+  if (!mock && user === undefined && sessionError) return <div className="app-loading"><ErrorState title="Session unavailable" message={sessionError} onRetry={loadUser} /></div>;
   if (!mock && user === undefined) return <div className="app-loading"><Spinner label="Warming things up" /></div>;
   const signOut = async () => { await auth.logout(); setUser(null); navigate('/'); };
   return <div className="app-shell"><SnowFall /><header className="app-header"><Link className="brand" to="/"><span className="brand-mark"><Gift size={18} /></span>WarmWish</Link><nav><Link to="/groups">My groups</Link>{user ? <button className="nav-user" onClick={signOut}><LogOut size={15}/> Sign out</button> : <Link className="nav-user" to={`/auth?returnTo=${encodeURIComponent(location.pathname + location.search)}`}>Sign in</Link>}</nav></header><Outlet context={{ user, setUser }} /></div>;
 }
 
-export function Protected() { const location = useLocation(); const [user, setUser] = useState(undefined); useEffect(() => { auth.currentUser().then(setUser); }, []); if (user === undefined) return <div className="app-loading"><Spinner /></div>; return user ? <Outlet /> : <Navigate to={`/auth?returnTo=${encodeURIComponent(location.pathname + location.search)}`} replace />; }
+export function Protected() { const location = useLocation(); const [user, setUser] = useState(undefined); const [sessionError, setSessionError] = useState(''); const loadUser = async () => { setSessionError(''); try { setUser(await auth.currentUser()); } catch (error) { setSessionError(error.message || 'Your session could not be checked. Please try again.'); } }; useEffect(() => { loadUser();
+}, []); if (sessionError) return <div className="app-loading"><ErrorState title="Session unavailable" message={sessionError} onRetry={loadUser} /></div>; if (user === undefined) return <div className="app-loading"><Spinner /></div>; return user ? <Outlet /> : <Navigate to={`/auth?returnTo=${encodeURIComponent(location.pathname + location.search)}`} replace />; }
 
 export function Landing() { return <main className="page-shell"><SnowFall/><section className="hero"><div className="hero-copy"><div className="eyebrow"><span/> A kinder kind of Secret Santa</div><h1>Make someone’s<br/><em>winter warmer.</em></h1><p className="hero-lede">Bring your people a little closer with thoughtful gifts, private wishes, and small acts of kindness.</p><div className="hero-actions"><Button as={Link} to="/groups/new">Start a group <ArrowRight size={17}/></Button><a className="text-link" href="#how-it-works">Explore WarmWish</a></div><div className="trust-note"><Heart size={16}/> Your gift match stays yours alone.</div></div><div className="hero-art" aria-label="A wrapped winter gift" role="img"><div className="halo"/><div className="sparkle sparkle-one">✦</div><div className="sparkle sparkle-two">✧</div><div className="gift-card"><div className="gift-bow"><i/><i/></div><div className="gift-lid"/><div className="gift-box"><span className="gift-ribbon"/><span className="gift-ribbon vertical"/><span className="gift-stamp">for you<br/><b>with care</b></span></div><div className="gift-shadow"/></div><div className="floating-note"><Heart size={15} fill="currentColor"/> A thoughtful surprise</div><span className="art-caption">A little joy, wrapped just for you</span></div></section><section className="how-section" id="how-it-works"><div className="section-heading"><span className="eyebrow">The lovely little plan</span><h2>Good things happen when we <em>show up.</em></h2><p>Gather, share a few wishes, and make someone's winter warmer.</p></div><div className="steps-grid">{[['01','Gather your people','Create a group, set a comfy budget, and invite your friends with one link.'],['02','Share a few wishes','Add gift ideas and gentle exclusions so every surprise feels just right.'],['03','Make winter warmer','Reveal your match privately, then pass a little kindness along.']].map(([n,title,desc])=><Card className="step-card" key={n}><span className="step-number">{n}</span><span className="step-icon"><Gift size={21}/></span><h3>{title}</h3><p>{desc}</p></Card>)}</div></section></main>; }
 
@@ -62,7 +66,7 @@ export function AuthPage() {
 }
 
 function PageFrame({ title, subtitle, children }) { return <main className="content-wrap"><div className="page-heading"><span className="eyebrow"><span/> Your winter circle</span><h1>{title}</h1>{subtitle && <p>{subtitle}</p>}</div>{children}</main>; }
-function useAsync(load, deps) { const [data,setData]=useState(null); const [error,setError]=useState(''); const [busy,setBusy]=useState(true); const refresh=async()=>{setBusy(true);setError('');try{setData(await load());}catch(e){setError(e.message);}finally{setBusy(false);}}; useEffect(()=>{refresh(); // eslint-disable-next-line react-hooks/exhaustive-deps -- this hook intentionally accepts the caller's dependency list.
+function useAsync(load, deps) { const [data,setData]=useState(null); const [error,setError]=useState(''); const [busy,setBusy]=useState(true); const refresh=async()=>{setBusy(true);setError('');try{setData(await load());}catch(e){setError(e.message || 'Something went wrong. Please try again.');}finally{setBusy(false);}}; useEffect(()=>{refresh(); // eslint-disable-next-line react-hooks/exhaustive-deps -- this hook intentionally accepts the caller's dependency list.
 },deps); return {data,error,busy,refresh,setData}; }
 
 export function GroupsPage() { const {data,error,busy,refresh}=useAsync(()=>api.listGroups(),[]); const location=useLocation(); return <PageFrame title="Your groups" subtitle="Your winter celebrations, all in one place.">{location.state?.notice&&<p className="success-copy" role="status">{location.state.notice}</p>}<div className="toolbar"><span>{data?.groups?.length ?? 0} circles</span><div><Button as={Link} to="/join" variant="quiet">Join with invite</Button><Button as={Link} to="/groups/new"><Plus size={16}/> Create group</Button></div></div>{busy?<Spinner/>:error?<ErrorState message={error} onRetry={refresh}/>:!data?.groups?.length?<EmptyState title="Your first winter circle starts here.">Create a group and invite your favourite people to join.</EmptyState>:<div className="group-grid">{data.groups.map(group=><Link to={`/groups/${group.groupId}`} className="group-card card" key={group.groupId}><div className="group-card-top"><span className="mini-gift"><Gift/></span><StatusBadge status={group.status}/></div><h2>{group.groupName}</h2><p>{group.isOrganizer?'You’re hosting this exchange':'You’re part of this exchange'}</p><span className="card-arrow">Open circle <ArrowRight size={15}/></span></Link>)}</div>}</PageFrame>; }
@@ -183,13 +187,13 @@ export function DashboardPage() {
         <Stepper status={group.status} />
         <div className="budget-line"><span>Gift budget</span><b>₹{group.budgetMin} – ₹{group.budgetMax}</b></div>
         <div className="member-list"><h3>Your circle <span>{roster.length}</span></h3>
-          {roster.map(member => <div className="member-row" key={member.memberRef}>
+          {roster.length ? roster.map(member => <div className="member-row" key={member.memberRef}>
             <span className="avatar">{member.displayName?.slice(0, 1)?.toUpperCase()}</span>
             <b>{member.displayName}{member.isMe ? ' (you)' : ''}</b>
             <span>{member.isOrganizer ? 'Host' : ''}</span>
             <span className="progress-chip">{member.hasWishlist ? 'Wishlist ✓' : 'Wishlist ·'}</span>
             <span className="progress-chip">{member.hasExclusions ? 'Exclusions ✓' : 'Exclusions ·'}</span>
-          </div>)}
+          </div>) : <EmptyState title="No active members yet.">Invite people to join your circle to get the exchange started.</EmptyState>}
         </div>
         <div className="quick-links">
           <Link to={`/groups/${id}/wishlist`}>My wishlist <ArrowRight size={14} /></Link>
@@ -254,11 +258,15 @@ export function WishlistPage() {
   const [items, setItems] = useState([]);
   const [draft, setDraft] = useState('');
   const [notice, setNotice] = useState('');
+  const [saveBusy, setSaveBusy] = useState(false);
+  const [saveError, setSaveError] = useState('');
   useEffect(() => { if (me.data) setItems(me.data.wishlist || []); }, [me.data]);
   const readOnly = group.data?.status === 'COMPLETED';
   async function save() {
+    setSaveBusy(true); setSaveError(''); setNotice('');
     try { await api.putWishlist(id, items); setNotice('Your wishlist is saved privately.'); }
-    catch (saveError) { setNotice(saveError.message); }
+    catch (error) { setSaveError(error.message || 'Your wishlist could not be saved. Please try again.'); }
+    finally { setSaveBusy(false); }
   }
   if (me.busy || group.busy) return <PageFrame title="A few things I’d love."><Spinner /></PageFrame>;
   if (me.error || group.error) return <PageFrame title="Wishlist unavailable"><ErrorState message={me.error || group.error} onRetry={me.error ? me.refresh : group.refresh} /></PageFrame>;
@@ -268,10 +276,11 @@ export function WishlistPage() {
         <Input id="wishItem" label="Gift idea" maxLength={LIMITS.wishlist.itemMax} value={draft} onChange={event => setDraft(event.target.value)} placeholder="A book for slow evenings" />
         <Button disabled={!draft.trim() || items.length >= LIMITS.wishlist.maxItems} onClick={() => { setItems([...items, draft.trim()]); setDraft(''); }}>Add <Plus size={15} /></Button>
       </div>}
-      <div className="wish-list">{items.map((item, index) => <div className="wish-item" key={`${item}-${index}`}><span>✦</span><span>{item}</span>
+      <div className="wish-list">{items.length ? items.map((item, index) => <div className="wish-item" key={`${item}-${index}`}><span>✦</span><span>{item}</span>
         {!readOnly && <button aria-label={`Remove ${item}`} onClick={() => setItems(items.filter((_, itemIndex) => itemIndex !== index))}><Trash2 size={15} /></button>}
-      </div>)}</div>
-      {!readOnly && <div className="form-actions"><span>{items.length}/{LIMITS.wishlist.maxItems} ideas</span><Button onClick={save}>Save wishlist <Check size={15} /></Button></div>}
+      </div>) : <EmptyState title="Your wishlist is empty.">Add a few gift ideas to help your Secret Santa choose something thoughtful.</EmptyState>}</div>
+      {!readOnly && <div className="form-actions"><span>{items.length}/{LIMITS.wishlist.maxItems} ideas</span><Button disabled={saveBusy} onClick={save}>{saveBusy ? 'Saving…' : 'Save wishlist'} <Check size={15} /></Button></div>}
+      {saveError && <p role="alert" className="inline-error">{saveError}</p>}
       {notice && <p role="status" className="success-copy">{notice}</p>}
     </Card>
   </PageFrame>;
@@ -284,6 +293,8 @@ export function ExclusionsPage() {
   const group = useAsync(() => api.getGroup(id), [id]);
   const [selected, setSelected] = useState([]);
   const [notice, setNotice] = useState('');
+  const [saveBusy, setSaveBusy] = useState(false);
+  const [saveError, setSaveError] = useState('');
   useEffect(() => { if (me.data) setSelected(me.data.exclusions || []); }, [me.data]);
   if (members.busy || me.busy || group.busy) return <PageFrame title="A few gentle boundaries"><Spinner /></PageFrame>;
   if (members.error || me.error || group.error) return <PageFrame title="A few gentle boundaries"><ErrorState message={members.error || me.error || group.error} onRetry={members.error ? members.refresh : me.error ? me.refresh : group.refresh} /></PageFrame>;
@@ -293,18 +304,18 @@ export function ExclusionsPage() {
   return <PageFrame title="A few gentle boundaries." subtitle="Exclusions are private and directed: they only affect your own match.">
     <Card className="form-card">
       {readOnly && <p className="callout">The draw has started, so exclusions are read-only.</p>}
-      <div className="choice-list">{choices.map(member => {
+      <div className="choice-list">{choices.length ? choices.map(member => {
         const checked = selected.includes(member.memberRef);
         const limitReached = !checked && selected.length >= LIMITS.exclusions.maxItems;
         return <label className="choice-row" key={member.memberRef}>
           <input type="checkbox" checked={checked} disabled={readOnly || limitReached} onChange={event => setSelected(event.target.checked ? [...selected, member.memberRef] : selected.filter(ref => ref !== member.memberRef))} />
           <span>{member.displayName}</span>
         </label>;
-      })}</div>
+      }) : <EmptyState title="No other members yet.">Once someone else joins your circle, you can set private exclusions here.</EmptyState>}</div>
       <p className="callout">Choosing someone means you won’t be matched to give them a gift. It does not change their choices.</p>
       {!readOnly && <><div className="form-actions"><span>{selected.length}/{LIMITS.exclusions.maxItems} people</span>
-        <Button onClick={async () => { try { await api.putExclusions(id, selected); setNotice('Your exclusions are saved.'); } catch (saveError) { setNotice(saveError.message); } }}>Save exclusions</Button>
-      </div>{notice && <p role="status">{notice}</p>}</>}
+        <Button disabled={saveBusy} onClick={async () => { setSaveBusy(true); setSaveError(''); setNotice(''); try { await api.putExclusions(id, selected); setNotice('Your exclusions are saved.'); } catch (error) { setSaveError(error.message || 'Your exclusions could not be saved. Please try again.'); } finally { setSaveBusy(false); } }}>{saveBusy ? 'Saving…' : 'Save exclusions'}</Button>
+      </div>{saveError && <p className="inline-error" role="alert">{saveError}</p>}{notice && <p role="status">{notice}</p>}</>}
     </Card>
   </PageFrame>;
 }
@@ -323,7 +334,7 @@ export function RevealPage() {
     try {
       const value = await api.reveal(id);
       setResult(value);
-      if (!value.recipientWithdrawn) confetti({ particleCount: 100, spread: 70, origin: { y: .65 }, colors: ['#5b1a2b', '#c9a24b', '#b3262e', '#fbf4e6'] });
+      if (!value.recipientWithdrawn && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) confetti({ particleCount: 100, spread: 70, origin: { y: .65 }, colors: ['#5b1a2b', '#c9a24b', '#b3262e', '#fbf4e6'] });
     } catch (revealError) {
       setBoxOpened(false);
       setError(revealError.message);

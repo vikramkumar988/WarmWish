@@ -401,6 +401,53 @@ Resources:
             Path: /groups/{id}/complete
             Method: POST
 
+  WarmWishLambdaErrorsAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub WarmWish-${Stage}-lambda-errors
+      AlarmDescription: !Sub Alarm when the WarmWish ${Stage} Lambda reports one or more errors in a minute.
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions:
+        - Name: FunctionName
+          Value: !Ref WarmWishFunction
+      Statistic: Sum
+      Period: 60
+      EvaluationPeriods: 1
+      DatapointsToAlarm: 1
+      Threshold: 0
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+
+  WarmWishLambdaThrottlesAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub WarmWish-${Stage}-lambda-throttles
+      AlarmDescription: !Sub Alarm when the WarmWish ${Stage} Lambda is throttled in a minute.
+      Namespace: AWS/Lambda
+      MetricName: Throttles
+      Dimensions:
+        - Name: FunctionName
+          Value: !Ref WarmWishFunction
+      Statistic: Sum
+      Period: 60
+      EvaluationPeriods: 1
+      DatapointsToAlarm: 1
+      Threshold: 0
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+
+  WarmWishRecentRequestsQuery:
+    Type: AWS::Logs::QueryDefinition
+    Properties:
+      Name: !Sub WarmWish-${Stage}-recent-requests
+      LogGroupNames:
+        - !Ref WarmWishLambdaLogGroup
+      QueryString: >-
+        fields @timestamp, requestId, routeKey, status, durationMs, errorCode
+        | sort @timestamp desc
+        | limit 20
+
 Outputs:
   ApiUrl:
     Description: Base URL for the HTTP API stage.
@@ -429,3 +476,12 @@ Outputs:
   LambdaLogGroupName:
     Description: Lambda CloudWatch log group name.
     Value: !Ref WarmWishLambdaLogGroup
+  LambdaErrorsAlarmName:
+    Description: CloudWatch alarm for Lambda errors.
+    Value: !Ref WarmWishLambdaErrorsAlarm
+  LambdaThrottlesAlarmName:
+    Description: CloudWatch alarm for Lambda throttles.
+    Value: !Ref WarmWishLambdaThrottlesAlarm
+  RecentRequestsQueryId:
+    Description: Saved CloudWatch Logs Insights query definition ID.
+    Value: !Ref WarmWishRecentRequestsQuery

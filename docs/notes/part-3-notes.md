@@ -85,7 +85,7 @@ The P3-02 guardrails remain: use profile `warmwish` and region `ap-south-1`. The
 
 ## P3-05 — dev stack
 
-**Status:** dev stack deployed successfully; the production stack remains open.
+**Status:** dev stack deployed successfully. Production deployment and verification are recorded under M4 below.
 
 - CloudFormation stack `warmwish-dev` reached `CREATE_COMPLETE` in `ap-south-1` on 2026-12-18. The failed changesets before it created no WarmWish resources.
 - SAM validation (`sam validate --lint`) and build passed with Python 3.12.10. Deployment required `CAPABILITY_IAM` and `CAPABILITY_NAMED_IAM` because the template creates a named IAM role.
@@ -145,3 +145,55 @@ Cognito sent each user an invitation email. The emailed password was made perman
 - Merge evidence: P4 draw/reveal PR #22 and P3 seed/smoke PR #23 merged to `main` on 2026-12-19.
 - Deployment: `sam validate --lint --template-file infrastructure/template.yaml` and `sam build --template-file infrastructure/template.yaml` passed with Python 3.12.10. The reviewed `main` template/code was deployed to `warmwish-dev` with `Stage=dev`, `AmplifyOrigin=https://warmwish-web-ap-south.amplify.app`, region `ap-south-1`; CloudFormation confirmed `UPDATE_COMPLETE` and the Lambda/API were updated. SAM printed successful stack outputs but exited nonzero while writing optional telemetry metadata to the restricted Windows profile; the independent CloudFormation status check confirmed the deployment completed.
 - Live verification: `python scripts/smoke_test.py --stack dev --profile warmwish` passed on 2026-12-19: five users completed create → join → wishlist/exclusion → draw → integrity → reveal; all 6 integrity checks passed and the 5 revealed recipients were unique. Smoke group `7870cf32fa595481` is tracked in the local ignored `.warmwish-dev-demo.json`. Reset demo groups/users only with `python scripts/seed.py --stack dev --profile warmwish --reset`.
+
+## P3-10 — M3 security suite
+
+**Status:** Implemented and verified against the `warmwish-dev` stack in `ap-south-1`.
+
+- Added `scripts/security/run_security_suite.py` with offline manifest/privacy tests in `scripts/tests/test_p3_security.py`. It refuses to run against production, uses only the ignored local `.warmwish-dev-demo.json`, and does not print credentials, tokens, invite codes, or assignments.
+- The live suite passed **128 assertions across 21 routes**. It checked unauthenticated, malformed, and Cognito-signed expired ID tokens; outsider and withdrawn-member access; wishlist/exclusion and member-list privacy; path/query/body identity tampering; own-recipient reveal; organizer-only actions; no assignment-list route; foreign-origin CORS; join throttling; and Lambda log privacy.
+- Two global routes (`POST /groups`, `GET /groups`) require authentication but are not group-scoped. The 404 checks cover the 19 group-scoped routes; a valid invite allows joining, and a withdrawn user attempting to rejoin receives `409 ALREADY_MEMBER` per contract.
+- Expiry testing temporarily creates a five-minute Cognito dev app client, adds its ID to the dev API JWT audience, waits for a genuine signed ID token to expire, and verifies HTTP 401 on every route. A `finally` block restores the original audience and deletes the temporary client. Post-run AWS checks confirmed the only app client is `WarmWish-dev-web` and the authorizer audience contains only the stack's original client ID.
+- The Lambda log scan found no generated ID tokens, subject IDs, invite codes, synthetic wishlist marker, demo usernames, or assignment-field names.
+- Verification on 2026-12-19: the live dev suite passed with 128 assertions; `python -m unittest discover -s scripts/tests -v` passed all 15 tests; backend `pytest -q` passed all 181 tests; frontend lint/build passed. P3-11 observability changes and the combined M3 checkpoint will be recorded with their own task PR.
+
+## P3-11 — M3 alarms and Logs Insights query
+
+**Status:** Deployed and verified on the `warmwish-dev` stack in `ap-south-1`; no production resources were changed.
+
+- Added Lambda `Errors` and `Throttles` alarms with one-minute sums, threshold greater than zero, and missing data treated as nonbreaching.
+- Added the saved Logs Insights query `WarmWish-dev-recent-requests`, scoped to `/aws/lambda/WarmWish-dev`, with request ID, route, status, duration, and stable error code fields; sorted newest-first, limit 20.
+- `sam validate --lint` and `sam build` passed. The dev-only SAM deploy completed with CloudFormation `UPDATE_COMPLETE`.
+- The security suite's join burst triggered the throttle alarm as expected. After the burst, an authenticated read-only `GET /groups` produced a zero-throttle datapoint; both alarms returned to **OK**. The errors alarm remained **OK**.
+- AWS verification confirmed the saved query exists, the stack is healthy, and the dev Cognito/API test configuration was restored. No AWS console clicks are needed for this task.
+- P3-10 live security evidence is recorded in the parent branch; this task index records X-04 after both P3-10 and P3-11 checks.
+
+## M4 release verification (2026-12-19)
+
+### P3-13 — production deployment and verification
+
+- Production SAM stack `warmwish-prod` is deployed in `ap-south-1`; the production API is `https://fbwhwqxbki.execute-api.ap-south-1.amazonaws.com/prod`. Amplify production environment uses the production API and Cognito pool/client with `VITE_USE_MOCK=false`.
+- The connected Amplify Gen 3 app is `warmwish-web-ap-south` at `https://warmwish-web-ap-south.amplify.app`. The successful production deployment after the SPA configuration fix was `jn3xf0c5lm`.
+- The app now uses repository-root `amplify.jsonc`: build commands run under `frontend/`, output is `frontend/dist`, and client-side routes fall back to `/index.html`. Before fixing the app root, direct requests to nested routes returned 404; after deploy, `/`, `/auth`, `/join?token=...`, `/groups`, and `/groups/demo/reveal` each returned HTTP 200.
+- The production five-user API smoke test passed previously: create → join → wishlist/exclusion → draw → integrity → reveal; all six integrity checks passed and the five revealed recipients were unique. Credentials and generated demo state remain in ignored local files.
+- AWS Amplify's Gen 3 app configuration and SPA fallback behavior are documented in [the Amplify build specification](https://docs.aws.amazon.com/amplify/latest/userguide/yml-specification-syntax.html).
+
+### P1-19 and P3-17 — production browser verification
+
+- A fresh browser profile signed in to production. The Groups page showed two groups without a visible API error. A hard refresh preserved the Cognito session and loaded the list again; a seeded group dashboard also loaded after hard refresh.
+- Production frontend screenshots are in `screenshots/ui/`: landing desktop, landing mobile, and signed-in groups page. They contain no credentials or assignment details.
+- Public repository: `https://github.com/vikramkumar988/WarmWish`; public web URL: `https://warmwish-web-ap-south.amplify.app`.
+
+### P3-14, P3-15, P3-16, and P3-18 — delivery artifacts
+
+- Added [`docs/api-documentation.md`](../api-documentation.md), a route overview and examples linked to the frozen `INTERFACES.md` contract.
+- Replaced the empty README with project overview, features, architecture diagram, AWS services, data model, setup, tests, deployment, screenshots, security, contribution lanes, and the tools reported in each part's notes. P3-15 remains open until the actual demo recording URL is added, as required by the project README checklist.
+- Added [`docs/demo-script.md`](../demo-script.md), with a timed run of show under three minutes and a safe recording checklist. The actual recording and upload are still pending.
+- P3-16 remains open. The repository has product screenshots, but the task requires AWS console proof screenshots (deployed stack, Cognito, API, logs/data, alarms). These must be captured by the account owner in the AWS console; no console screenshots have been claimed or fabricated here.
+
+### Local and live-test limits
+
+- Fresh local verification in this workspace on 2026-12-19: `backend/.venv/Scripts/python.exe -m pytest -q` passed **188 tests**; `python -m unittest discover -s scripts/tests -v` passed **15 tests**; `npm run lint` and `npm run build` passed; `sam validate --lint --template-file infrastructure/template.yaml` and `sam build --template-file infrastructure/template.yaml` passed. SAM build uses the backend virtual environment's Python 3.12 on PATH.
+- Production web-route and browser-refresh checks passed. A fresh live Part 4 dev E2E rerun was attempted, but the local `warmwish` AWS CLI profile returned `UnrecognizedClientException` / invalid security token during Cognito `AdminInitiateAuth`. No credentials were printed or changed. Restore/refresh the profile locally before rerunning `WARMWISH_E2E_LIVE=1`.
+- Existing evidence remains: P4's offline E2E/regression report in `part-4-notes.md`, the five-user production smoke above, and P3-10's live dev security run (128 assertions across 21 routes). This note does not claim a new live dev E2E pass.
+- Remaining M4 gates: P2-14 privacy review checkbox, AWS proof screenshots, recorded demo URL, team feature-freeze checkpoint X-05, and fresh-browser team rehearsal X-07.

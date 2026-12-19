@@ -139,7 +139,7 @@ Write a short **QA report** (`docs/notes/part-4-notes.md`) with pass/fail, defec
 **M1** — [x] **P4-03** `assignments_store.py` + `draw_service.py` helpers (after Part 2's M0 helpers land)
 **M2** — [x] **P4-04** `POST /draw` · [x] **P4-05** `GET /integrity` · [x] **P4-06** `GET /reveal` (merged in PR #22; 18 targeted tests and 129 backend tests passed; live X-03 smoke passed on dev)
 **M3** — [x] **P4-07** `POST /withdraw` · [x] **P4-08** rescue list/resolve + complete · [x] **P4-09** race tests · [x] **P4-10** privacy/authorization tests
-**M4** — [ ] **P4-11** E2E scenarios · [ ] **P4-12** regression + bug triage
+**M4** — [x] **P4-11** E2E scenarios · [x] **P4-12** regression + bug triage
 
 ## 11. Acceptance criteria
 - `pytest backend/tests/matching backend/tests/draw -q` green (paste output).

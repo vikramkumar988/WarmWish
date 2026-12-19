@@ -4,6 +4,16 @@
 
 - Codex (OpenAI) — frontend M0 implementation and review.
 
+## P1-19 — production real-API verification (2026-12-19)
+
+**Status:** complete. This production verification supersedes earlier notes that said live Cognito/API checks were pending.
+
+- Verified the deployed Amplify app with `VITE_USE_MOCK=false`, production API Gateway URL, and production Cognito configuration.
+- Signed in with a seeded demo account in a fresh browser profile. `/groups` loaded two groups without a visible API error; hard refresh preserved the Cognito session and reloaded the group list.
+- Opened a seeded group dashboard and hard-refreshed it; the signed-in dashboard loaded again without a visible API error.
+- Production route checks returned HTTP 200 for `/`, `/auth`, `/join?token=...`, `/groups`, and a nested `/groups/.../reveal` route after the Amplify SPA fallback fix. Screenshots: `screenshots/ui/landing-desktop.png`, `screenshots/ui/landing-mobile.png`, and `screenshots/ui/groups-production.png`.
+- Frontend lint and production build are recorded in Part 3's M4 verification. No credentials, tokens, or assignment data were saved in screenshots or notes.
+
 ## P1-01 — scaffold
 
 **Status:** implementation merged to `main`; production build passes locally.
@@ -20,7 +30,7 @@
 
 ## P1-03 — API client and mock mode
 
-**Status:** implemented and verified in local mock mode; real API integration awaits Part 3 environment values and deployed backend routes.
+**Status:** implemented; local mock behavior and production real-API integration are verified. See P1-19 below for current production evidence.
 
 - Added typed API errors, contract-aligned route wrappers, Cognito ID-token authorization and sign-out/redirect on any 401.
 - Mock mode is the default unless `VITE_USE_MOCK=false`; mock data stays in memory and resets on reload. Reveal is only invoked through the explicit `reveal()` API method.
@@ -30,7 +40,7 @@
 
 ## P1-04 to P1-16 — app routes and flows
 
-**Status:** UI flows and mock/API wiring implemented; real Cognito and live API validation are blocked on Part 3 values and deployed endpoints.
+**Status:** UI flows and mock/API wiring implemented. Production Cognito sign-in, group loading, and refresh persistence are now verified; see P1-19 below. This does not claim every page has had a separate live end-to-end browser run.
 
 - Added sign-up, email confirmation, sign-in and sign-out using `aws-amplify/auth`; configures from `VITE_COGNITO_USER_POOL_ID`, `VITE_COGNITO_CLIENT_ID`, and `VITE_AWS_REGION`.
 - Added landing, groups, create, join, dashboard, wishlist, exclusions, tap-to-reveal, Winter Warmth, and Kindness pages.
@@ -38,7 +48,7 @@
 
 ## P1-04 to P1-08 — M1 frontend implementation
 
-**Status:** implementation complete and ready for the dev-stack handoff. Live Cognito/API behavior remains unverified until Part 3 publishes the dev values and stack.
+**Status:** implementation complete. Production Cognito/API behavior for sign-in, groups, and refresh persistence is verified in P1-19.
 
 - Code review confirmed the auth service and return-to guard, public landing page, create-group invite-token flow, join page token handling, and authenticated groups list are implemented.
 - On 2026-12-18, `npm run lint` and `npm run build` passed from `frontend/` on the current `main` content.
@@ -46,7 +56,7 @@
 
 ## P1-09 to P1-12 — M2 frontend implementation
 
-**Status:** frontend screens are implemented and lint/build clean on `part-1/p1-m2-pages`; end-to-end M2 API flows remain pending the Part 2 and Part 4 endpoints.
+**Status:** frontend screens are implemented. Production group listing and dashboard refresh are verified in P1-19; not every M2 flow was separately exercised in the browser during this release check.
 
 - The dashboard shows the group status stepper, budget, member wishlist and exclusion progress, and organizer settings / invite controls. Settings edit the name and budget; settings and invite rotation are disabled after the group leaves `OPEN`. Rescue-task requests are limited to organizers during `REVEALING`.
 - The wishlist enforces the 20-item and 80-character limits from `LIMITS`, keeps the privacy note, and becomes read-only after completion.
@@ -57,14 +67,14 @@
 
 ## P1-13 to P1-16 — M3 frontend implementation
 
-**Status:** frontend implementation is complete on `part-1/p1-m3-pages`; local lint/build and live API flows have not been run in this work session.
+**Status:** frontend implementation is complete. Current lint/build checks pass, and production sign-in/group/dashboard flows are verified in P1-19; the browser check was not a full M3 lifecycle exercise.
 
 - The draw flow maps `NO_VALID_MATCHING`, `NOT_ENOUGH_PARTICIPANTS`, and `DRAW_CONFLICT` to actionable messages; a conflict refreshes group, members, and integrity, and offers a retry while the group remains open. The integrity panel shows the six contract checks, draw version, and participant count without exposing assignments.
 - Withdrawal is unavailable to the organizer and after completion. Other members see status-specific confirmation copy, then leave to `/groups` with the outcome message. Organizer rescue tasks include loading/error/empty states, offline-action guidance, idempotent resolve controls, and exchange completion.
 - Winter Warmth supports setting, clearing, and pledge-locked wishes; pledge/unpledge controls show the caller's own pledge state, explain anonymity, handle pledge races, and show empty/loading/error states. Wish text follows the 140-character limit.
 - Kindness displays the eight fixed challenges and the signed-in member's own completion count only, with per-action pending and error feedback; there is no leaderboard.
 - The development-only draw-conflict control is now hidden from production builds.
-- The UI consumes the frozen `api.js` function contracts. End-to-end checks still depend on the matching Part 2 / Part 4 handlers being merged and deployed, and the frontend build/lint acceptance checks remain pending.
+- The UI consumes the frozen `api.js` function contracts. The matching Part 2 / Part 4 handlers are merged; the current frontend build/lint acceptance checks pass. See the Part 4 notes for lifecycle test coverage.
 
 ## Verification
 
@@ -73,5 +83,5 @@
 - A four-identity mock smoke flow passed: forced `DRAW_CONFLICT`, retry and draw, reveal, post-reveal withdrawal, `recipientWithdrawn`, organizer-only rescue task, resolve, complete, and withdrawn-member access/rejoin checks.
 - `git diff --check` passed.
 - `rg "localStorage|sessionStorage|dangerouslySetInnerHTML" frontend/src` returned no matches.
-- Real Cognito sign-up, multi-user invite, live backend and deployed URL flows remain unverified because Part 3 has not published Cognito/API values (`docs/notes/part-3-notes.md`).
+- The fresh-browser production validation is recorded in P1-19 above; it covers Cognito sign-in, groups, a group dashboard, and hard refresh, not a new-user sign-up or complete invite-to-reveal browser run.
 - `git pull --rebase origin main` attempted before work; GitHub DNS was unavailable in this environment. The local branch began from the clean `main` clone.
