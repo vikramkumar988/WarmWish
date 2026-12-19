@@ -89,7 +89,7 @@ On PR and push to `main`: backend `pip install -r requirements-dev.txt && pytest
 **M1** — [x] **P3-04** `template.yaml` · [x] **P3-05** dev stack · [x] **P3-06** Amplify Hosting + `amplify.yml` + SPA rewrite · [x] **P3-07** publish `VITE_*` + test users
 
 Production deployment is P3-13 (M4), after the M3 exit; P3-05 for M1 is complete when the dev stack is deployed.
-**M2** — [x] **P3-08** seed script · [ ] **P3-09** smoke test (script ready; live run awaits merged/deployed P4 handlers)
+**M2** — [x] **P3-08** seed script · [x] **P3-09** smoke test (live five-user dev flow passed; evidence in `docs/notes/part-3-notes.md`)
 **M3** — [ ] **P3-10** security suite · [ ] **P3-11** alarms + Logs Insights query · [ ] **P3-12** *(stretch)* split Lambda into `CoreFunction` (no Assignments access) and `AssignmentsFunction` (draw/reveal/withdraw/complete) from the same code (D-18)
 **M4** — [ ] **P3-13** production deploy · [ ] **P3-14** api-documentation · [ ] **P3-15** README · [ ] **P3-16** AWS screenshots · [ ] **P3-17** public repo/URL verification · [ ] **P3-18** demo script
 **Ongoing** — [ ] **P3-19** refresh `task.md`, merge PRs, apply contract changes

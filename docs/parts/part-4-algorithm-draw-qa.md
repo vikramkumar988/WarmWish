@@ -137,7 +137,7 @@ Write a short **QA report** (`docs/notes/part-4-notes.md`) with pass/fail, defec
 ## 10. Tasks (tick here; evidence in `docs/notes/part-4-notes.md`)
 **M0** — [x] **P4-01** `matching.py` · [x] **P4-02** matching tests (list in §2)
 **M1** — [x] **P4-03** `assignments_store.py` + `draw_service.py` helpers (after Part 2's M0 helpers land)
-**M2** — [ ] **P4-04** `POST /draw` · [ ] **P4-05** `GET /integrity` · [ ] **P4-06** `GET /reveal`
+**M2** — [x] **P4-04** `POST /draw` · [x] **P4-05** `GET /integrity` · [x] **P4-06** `GET /reveal` (merged in PR #22; 18 targeted tests and 129 backend tests passed; live X-03 smoke passed on dev)
 **M3** — [ ] **P4-07** `POST /withdraw` · [ ] **P4-08** rescue list/resolve + complete · [ ] **P4-09** race tests · [ ] **P4-10** privacy/authorization tests
 **M4** — [ ] **P4-11** E2E scenarios · [ ] **P4-12** regression + bug triage
 
