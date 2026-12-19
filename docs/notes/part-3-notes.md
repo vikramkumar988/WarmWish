@@ -133,4 +133,12 @@ Cognito sent each user an invitation email. The emailed password was made perman
 
 ## P3-08/P3-09 — M2 seed and smoke scripts
 
-**Status:** open. P3-08 needs the P2 wishes handler to create the planned seed data; P3-09 depends on the P4 draw/reveal handlers. The current backend checkout does not yet contain those handlers, so these scripts cannot be completed against the full public API flow yet.
+**Status:** P3-08 is implemented and run on dev. P3-09 is implemented and its offline tests pass; the live run is waiting for P4-04..06 to merge and deploy.
+
+- Added `scripts/m2_common.py`, `scripts/seed.py`, and `scripts/smoke_test.py`. Both commands require `--stack dev|prod`; production also requires `--confirm-prod`.
+- `seed.py` reads stack outputs from CloudFormation, creates six confirmed Cognito demo users with email delivery suppressed, then uses the authenticated public API to create an OPEN six-member group, populate wishlists, and add a directed exclusion. It never writes seed records directly to DynamoDB.
+- Generated demo usernames/passwords are stored only in the git-ignored local file `.warmwish-dev-demo.json`; no credentials were added to Git. `--reset` deletes only recorded group rows (using Query by `groupId`) and those generated Cognito users.
+- Dev seed run succeeded on 2026-12-19. It created OPEN group `2a384bbc511c8eb7` with six active users. The dev stack is `UPDATE_COMPLETE` in `ap-south-1`.
+- `smoke_test.py` creates a separate five-user group through the API, sets wishlists and one exclusion, draws, verifies all six integrity checks, reads the integrity endpoint, and confirms each reveal is a private, non-self assignment and that recipients form a permutation.
+- Offline verification: Python 3.12 `py_compile` passed for the scripts; `python -m unittest discover -s scripts/tests -v` passed all 8 tests. CI now runs these offline tests.
+- Live P3-09/X-03 remains pending because the P4 draw/reveal feature branch has not yet merged or deployed. Run `python scripts/smoke_test.py --stack dev --profile warmwish` after that deployment. Reset both seed and smoke data with `python scripts/seed.py --stack dev --profile warmwish --reset`.
