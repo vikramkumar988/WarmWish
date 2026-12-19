@@ -18,10 +18,10 @@ Gates: M0 Foundation · M1 Auth + create/join + deployed skeleton · M2 Core Sec
 | P1-06 | Create group page (token shown once) | M1 | P1-03 | ✔ |
 | P1-07 | Join page (`?token=`) | M1 | P1-04 | ✔ |
 | P1-08 | My groups list | M1 | P1-03 | ✔ |
-| P1-09 | Group dashboard | M2 | P1-08 | ☐ |
-| P1-10 | Wishlist page | M2 | P1-09 | ☐ |
-| P1-11 | Exclusions page (directed, memberRef) | M2 | P1-09 | ☐ |
-| P1-12 | Reveal page (tap-to-reveal, animation, confetti) | M2 | P1-09 | ☐ |
+| P1-09 | Group dashboard | M2 | P1-08 | ✔ |
+| P1-10 | Wishlist page | M2 | P1-09 | ✔ |
+| P1-11 | Exclusions page (directed, memberRef) | M2 | P1-09 | ✔ |
+| P1-12 | Reveal page (tap-to-reveal, animation, confetti) | M2 | P1-09 | ✔ |
 | P1-13 | Draw button + Draw Integrity panel | M3 | P4-04, P4-05 | ☐ |
 | P1-14 | Withdraw flow, rescue-task panel, complete | M3 | P4-07, P4-08 | ☐ |
 | P1-15 | Winter Warmth page | M3 | P2-11 | ☐ |
@@ -42,8 +42,8 @@ Gates: M0 Foundation · M1 Auth + create/join + deployed skeleton · M2 Core Sec
 | P2-06 | `POST/GET /groups`, `GET /groups/{id}`, `GET /me` | M1 | P2-03 | ✔ |
 | P2-07 | `POST /join` | M1 | P2-06 | ✔ |
 | P2-08 | `GET /members` | M1 | P2-06 | ✔ |
-| P2-09 | `PUT /wishlist`, `PUT /exclusions` | M2 | P2-08 | ☐ |
-| P2-10 | `PUT /settings`, `POST /invite` | M2 | P2-06 | ☐ |
+| P2-09 | `PUT /wishlist`, `PUT /exclusions` | M2 | P2-08 | ✔ |
+| P2-10 | `PUT /settings`, `POST /invite` | M2 | P2-06 | ✔ |
 | P2-11 | `PUT /wish` (own + pledge), `GET /wishes` | M3 | P2-08 | ☐ |
 | P2-12 | `GET/POST /kindness` | M3 | P2-03 | ☐ |
 | P2-13 | Handler tests complete (happy, 400, 403, 404, 409) | M4 | per handler | ☐ |
@@ -60,8 +60,8 @@ Gates: M0 Foundation · M1 Auth + create/join + deployed skeleton · M2 Core Sec
 | P3-05 | Deploy dev stack (production deploy is P3-13) | M1 | P3-04 | ✔ |
 | P3-06 | Amplify Hosting + `amplify.yml` + SPA rewrite | M1 | P3-01 | ✔ |
 | P3-07 | Publish `VITE_*` values + test users in notes | M1 | P3-05 | ✔ |
-| P3-08 | Seed script (`--stack` guard, D-57) | M2 | P3-05, P2-06 | ⛔ |
-| P3-09 | Smoke-test script | M2 | P4-06 | ⛔ |
+| P3-08 | Seed script (`--stack` guard, D-57) | M2 | P3-05, P2-06 | ✔ |
+| P3-09 | Smoke-test script | M2 | P4-06 | ◐ |
 | P3-10 | Security test suite (D-40) | M3 | all endpoints on dev | ☐ |
 | P3-11 | CloudWatch alarms + saved Logs Insights query | M3 | P3-05 | ☐ |
 | P3-12 | Stretch: Lambda split (D-18) | M3 | core verified | ☐ |
@@ -80,9 +80,9 @@ Gates: M0 Foundation · M1 Auth + create/join + deployed skeleton · M2 Core Sec
 | P4-01 | `matching.py`: `compute_matching`, `validate_matching` | M0 | P3-01 | ✔ |
 | P4-02 | Matching unit tests (full list + property test) | M0 | P4-01 | ✔ |
 | P4-03 | `assignments_store.py`, `draw_service.py` helpers | M1 | P2-02, P2-03 | ✔ |
-| P4-04 | `POST /draw` (one transaction) | M2 | P4-01, P4-03 | ☐ |
-| P4-05 | `GET /integrity` | M2 | P4-04 | ☐ |
-| P4-06 | `GET /reveal` (freeze-then-disclose) | M2 | P4-04 | ☐ |
+| P4-04 | `POST /draw` (one transaction) | M2 | P4-01, P4-03 | ◐ |
+| P4-05 | `GET /integrity` | M2 | P4-04 | ◐ |
+| P4-06 | `GET /reveal` (freeze-then-disclose) | M2 | P4-04 | ◐ |
 | P4-07 | `POST /withdraw` (4 branches) | M3 | P4-04, P4-06 | ☐ |
 | P4-08 | Rescue tasks list/resolve + `POST /complete` | M3 | P4-07 | ☐ |
 | P4-09 | Race / concurrency tests | M3 | P4-07 | ☐ |
@@ -106,6 +106,7 @@ Gates: M0 Foundation · M1 Auth + create/join + deployed skeleton · M2 Core Sec
 
 - [x] **X-01 — M0:** all four contributors confirmed they read the docs, raised any vetoes, and accepted the ownership table (confirmed by the user on 2026-12-18).
 - [x] **X-02 — M1:** owner confirmed production sign-in persists after refresh and `/groups` loads without an API error (2026-12-19).
+- [ ] **X-03 — M2:** pending P4 PR merge and deployment of the draw/reveal handlers; P3-08 seed data exists in dev and P3-09 is ready to run.
 
 ## Cross-cutting acceptance checklist (Part 3 verifies at M4)
 

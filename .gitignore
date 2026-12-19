@@ -168,6 +168,8 @@ htmlcov/
 # AWS SAM build output
 .aws-sam/
 samconfig.toml
+.warmwish-*-demo.json
+.warmwish-*-demo.json.*.tmp
 
 # Secrets and keys
 *.pem
