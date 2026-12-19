@@ -127,6 +127,9 @@ def run(stage: str, profile: str, *, confirm_prod: bool = False) -> None:
         label="List smoke-test members",
     )
     refs = member_refs(members_data)
+    expected_names = {user["displayName"] for user in users[:5]}
+    if not expected_names.issubset(refs):
+        raise ScriptError("GET /members did not return all five smoke-test members")
     excluded_name = users[2]["displayName"]
     excluded_ref = refs.get(excluded_name)
     if not isinstance(excluded_ref, str):
@@ -168,7 +171,6 @@ def run(stage: str, profile: str, *, confirm_prod: bool = False) -> None:
     if integrity_report != draw_report:
         raise ScriptError("GET /integrity did not match the draw report")
 
-    expected_names = {user["displayName"] for user in users[:5]}
     revealed_recipients: set[str] = set()
     for index, user in enumerate(users[:5]):
         reveal = _expect(
