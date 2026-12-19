@@ -28,11 +28,21 @@ except ImportError:  # pragma: no cover - moto <5 fallback
 
 @pytest.fixture(autouse=True)
 def aws_env(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Ensure dummy AWS credentials, region, and default table env vars are set."""
-    monkeypatch.setenv("AWS_ACCESS_KEY_ID", "testing")
-    monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "testing")
-    monkeypatch.setenv("AWS_SECURITY_TOKEN", "testing")
-    monkeypatch.setenv("AWS_SESSION_TOKEN", "testing")
+    """Set isolated Moto credentials offline; preserve the named profile for live E2E."""
+    live_e2e = os.environ.get("WARMWISH_E2E_LIVE", "").strip() == "1"
+    credential_env = (
+        "AWS_ACCESS_KEY_ID",
+        "AWS_SECRET_ACCESS_KEY",
+        "AWS_SECURITY_TOKEN",
+        "AWS_SESSION_TOKEN",
+    )
+    if live_e2e:
+        # These test-only values override AWS_PROFILE and cause Cognito to reject the call.
+        for name in credential_env:
+            monkeypatch.delenv(name, raising=False)
+    else:
+        for name in credential_env:
+            monkeypatch.setenv(name, "testing")
     monkeypatch.setenv("AWS_DEFAULT_REGION", "ap-south-1")
     monkeypatch.setenv("AWS_REGION", "ap-south-1")
     monkeypatch.setenv("STAGE", os.environ.get("STAGE", "dev"))

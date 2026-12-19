@@ -47,7 +47,7 @@ Gates: M0 Foundation · M1 Auth + create/join + deployed skeleton · M2 Core Sec
 | P2-11 | `PUT /wish` (own + pledge), `GET /wishes` | M3 | P2-08 | ✔ |
 | P2-12 | `GET/POST /kindness` | M3 | P2-03 | ✔ |
 | P2-13 | Handler tests complete (happy, 400, 403, 404, 409) | M4 | per handler | ✔ |
-| P2-14 | Log/response privacy review | M4 | P2-13 | ☐ |
+| P2-14 | Log/response privacy review | M4 | P2-13 | ✔ |
 
 ## Part 3 — AWS, security, delivery (`docs/parts/part-3-aws-security-delivery.md`)
 
