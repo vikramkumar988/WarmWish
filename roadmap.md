@@ -15,7 +15,7 @@ Owner of this file: Part 3. Detailed tasks: `task.md` and `docs/parts/`.
 
 ### M4 status (2026-12-19)
 
-Production stack and Amplify deployment are live. P1-17–19, P2-13, and P4-11–12 have evidence in the part notes; production smoke, public route fallback, and signed-in refresh checks passed. Part 3 API documentation, demo script, and fresh-browser public URL verification are complete. M4 is **not yet closed**: P2-14 remains unchecked by its owner; P3-15 awaits the actual demo recording link; P3-16 needs AWS console proof screenshots; X-05 feature freeze and X-07 team demo rehearsal have not been recorded. A fresh live P4 dev E2E rerun is also blocked until the local AWS CLI profile is restored; the prior recorded P4 offline E2E and P3 live smoke/security evidence remain available in the notes.
+Production stack and Amplify deployment are live. P1-17–19, P2-13, and P4-11–12 have evidence in the part notes; production smoke, public route fallback, and signed-in refresh checks passed. Part 3 API documentation, demo script, and fresh-browser public URL verification are complete. M4 is **not yet closed**: P2-14 remains unchecked by its owner; P3-15 awaits the actual demo recording link; P3-16 needs AWS console proof screenshots; X-05 feature freeze and X-07 team demo rehearsal have not been recorded. The live P4 dev E2E rerun failed because the shared autouse test fixture injected Moto's dummy credentials over the valid AWS profile; the fixture fix is in this branch, and a post-fix live rerun is pending.
 
 ## 2. Parallel lanes
 
