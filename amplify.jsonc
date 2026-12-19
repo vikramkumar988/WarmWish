@@ -1,9 +1,15 @@
 {
   "name": "warmwish-web-ap-south",
   "deploy": {
-    "install": "npm ci",
-    "build": "npm run build",
-    "output_directory": "dist"
+    "install": "cd frontend && npm ci",
+    "build": "cd frontend && npm run build",
+    "output_directory": "frontend/dist"
+  },
+  "routes": {
+    "/auth": { "to": "/index.html", "status": 200 },
+    "/join": { "to": "/index.html", "status": 200 },
+    "/groups": { "to": "/index.html", "status": 200 },
+    "/groups/*": { "to": "/index.html", "status": 200 }
   },
   "spa_fallback": "/index.html"
 }
