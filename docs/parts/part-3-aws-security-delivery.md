@@ -86,7 +86,7 @@ On PR and push to `main`: backend `pip install -r requirements-dev.txt && pytest
 
 ## 12. Tasks (tick here; evidence in `docs/notes/part-3-notes.md`)
 **M0** — [x] **P3-01** repo + docs + skeleton + labels · [x] **P3-02** billing alert, region, MFA, CLI profile · [x] **P3-03** CI
-**M1** — [x] **P3-04** `template.yaml` · [x] **P3-05** dev stack · [ ] **P3-06** Amplify Hosting + `amplify.yml` + SPA rewrite · [x] **P3-07** publish `VITE_*` + test users
+**M1** — [x] **P3-04** `template.yaml` · [x] **P3-05** dev stack · [x] **P3-06** Amplify Hosting + `amplify.yml` + SPA rewrite · [x] **P3-07** publish `VITE_*` + test users
 
 Production deployment is P3-13 (M4), after the M3 exit; P3-05 for M1 is complete when the dev stack is deployed.
 **M2** — [ ] **P3-08** seed script · [ ] **P3-09** smoke test
