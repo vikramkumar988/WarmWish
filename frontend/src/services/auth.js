@@ -2,7 +2,8 @@ import { Amplify } from 'aws-amplify';
 import { confirmSignUp, fetchAuthSession, getCurrentUser, signIn, signOut, signUp } from 'aws-amplify/auth';
 import * as mock from './mockApi.js';
 
-const mockMode = import.meta.env.VITE_USE_MOCK !== 'false';
+// Mock identity lives only in memory, so never enable it in a production build.
+const mockMode = import.meta.env.DEV && import.meta.env.VITE_USE_MOCK !== 'false';
 let configured = false;
 function configure() {
   if (configured || mockMode) return;
@@ -31,8 +32,8 @@ export async function login({ email, password }) {
 export async function logout() { if (mockMode) { await mock.clearMockIdentity(); return; } configure(); await signOut(); }
 export async function currentUser() {
   if (mockMode) return mock.getMockIdentity();
-  configure();
   try {
+    configure();
     const session = await fetchAuthSession();
     if (!session.tokens?.idToken) return null;
     return await getCurrentUser();

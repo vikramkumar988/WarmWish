@@ -5,7 +5,8 @@ export class ApiError extends Error {
   constructor(status, code, message, requestId = null, details = undefined) { super(message); this.name = 'ApiError'; this.status = status; this.code = code; this.requestId = requestId; this.details = details; }
 }
 
-const USE_MOCK = import.meta.env.VITE_USE_MOCK !== 'false';
+// Mock API state is in memory; production must use the real API even if an env var is missing.
+const USE_MOCK = import.meta.env.DEV && import.meta.env.VITE_USE_MOCK !== 'false';
 const API_URL = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '');
 let unauthorizedHandler = () => { window.location.assign('/auth'); };
 export function setUnauthorizedHandler(handler) { unauthorizedHandler = handler; }
