@@ -15,7 +15,7 @@ Owner of this file: Part 3. Detailed tasks: `task.md` and `docs/parts/`.
 
 ### M4 status (2026-12-19)
 
-Production stack and Amplify deployment are live. P1-17–19, P2-13, and P4-11–12 have evidence in the part notes; production smoke, public route fallback, signed-in refresh, and post-fix live dev E2E (6/6 scenarios) passed. Part 3 API documentation, demo script, and fresh-browser public URL verification are complete. M4 is **not yet closed**: P2-14 remains unchecked by its owner; P3-15 awaits the actual demo recording link; P3-16 needs AWS console proof screenshots; X-05 feature freeze and X-07 team demo rehearsal have not been recorded.
+Production stack and Amplify deployment are live. P1-17–19, P2-13–14, and P4-11–12 have evidence in the part notes; production smoke, public route fallback, signed-in refresh, and post-fix live dev E2E (6/6 scenarios) passed. Part 3 API documentation, demo script, and fresh-browser public URL verification are complete. M4 is **not yet closed**: P3-15 awaits the actual demo recording link; P3-16 needs AWS console proof screenshots; X-05 feature freeze and X-07 team demo rehearsal have not been recorded. Part 2 still needs to sync its own P2-14 checkbox.
 
 ## 2. Parallel lanes
 
