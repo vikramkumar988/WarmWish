@@ -15,10 +15,13 @@ from services.constants import (
     MEMBER_STATUS_ACTIVE,
 )
 from services.context import RequestContext
+from services.errors import ApiError
 from services.responses import ok
 from services.validation import clean_text, reject_unknown_keys, require_budget_range
 
 _CREATE_GROUP_FIELDS = frozenset({"groupName", "budgetMin", "budgetMax", "displayName"})
+_UPDATE_SETTINGS_FIELDS = frozenset({"groupName", "budgetMin", "budgetMax"})
+_OPEN_ONLY = frozenset({GROUP_STATUS_OPEN})
 
 
 def format_group(
@@ -162,3 +165,80 @@ def get_group(ctx: RequestContext) -> dict[str, Any]:
             member_count=active_count,
         )
     )
+
+
+def update_settings(ctx: RequestContext) -> dict[str, Any]:
+    """PUT /groups/{id}/settings — update group name/budget (organizer, OPEN only)."""
+    access = load_group_access(ctx, organizer_only=True, allowed_statuses=_OPEN_ONLY)
+    reject_unknown_keys(ctx.body, _UPDATE_SETTINGS_FIELDS)
+    if not ctx.body:
+        raise ApiError(
+            400,
+            "VALIDATION_ERROR",
+            "At least one setting must be provided",
+            details={"body": "must not be empty"},
+        )
+
+    group = access.group
+    group_id = group["groupId"]
+
+    group_name = (
+        clean_text(ctx.body["groupName"], GROUP_NAME_MIN, GROUP_NAME_MAX, "groupName")
+        if "groupName" in ctx.body
+        else group["groupName"]
+    )
+    raw_min = ctx.body["budgetMin"] if "budgetMin" in ctx.body else int(group["budgetMin"])
+    raw_max = ctx.body["budgetMax"] if "budgetMax" in ctx.body else int(group["budgetMax"])
+    budget_min, budget_max = require_budget_range(raw_min, raw_max)
+
+    try:
+        updated_group = database.update_item(
+            "groups",
+            {"groupId": group_id},
+            "SET groupName = :groupName, budgetMin = :budgetMin, budgetMax = :budgetMax",
+            condition="#status = :open",
+            names={"#status": "status"},
+            values={
+                ":groupName": group_name,
+                ":budgetMin": budget_min,
+                ":budgetMax": budget_max,
+                ":open": GROUP_STATUS_OPEN,
+            },
+        )
+    except database.ConditionalCheckFailed as exc:
+        raise ApiError(409, "GROUP_NOT_OPEN", "Group is not open") from exc
+
+    members = database.list_members(group_id)
+    active_count = sum(1 for m in members if m.get("memberStatus") == MEMBER_STATUS_ACTIVE)
+    return ok(
+        {
+            "group": format_group(
+                updated_group,
+                is_organizer=True,
+                member_count=active_count,
+            )
+        }
+    )
+
+
+def rotate_invite(ctx: RequestContext) -> dict[str, Any]:
+    """POST /groups/{id}/invite — rotate the invite token immediately (organizer, OPEN only)."""
+    access = load_group_access(ctx, organizer_only=True, allowed_statuses=_OPEN_ONLY)
+    reject_unknown_keys(ctx.body, ())
+
+    group_id = access.group["groupId"]
+    invite_token, invite_code_hash = invites.create_invite_credentials(group_id)
+
+    try:
+        database.update_item(
+            "groups",
+            {"groupId": group_id},
+            "SET inviteCodeHash = :hash",
+            condition="#status = :open",
+            names={"#status": "status"},
+            values={":hash": invite_code_hash, ":open": GROUP_STATUS_OPEN},
+        )
+    except database.ConditionalCheckFailed as exc:
+        raise ApiError(409, "GROUP_NOT_OPEN", "Group is not open") from exc
+
+    return ok({"inviteToken": invite_token})
