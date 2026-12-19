@@ -80,7 +80,7 @@ For every handler: happy path · 400 (bad body, unknown keys, limits) · non-mem
 **M0** — [x] **P2-01** router + context + responses + errors · [x] **P2-02** database, refs, constants, validation, invite helpers · [x] **P2-03** authorization · [x] **P2-04** logging · [x] **P2-05** conftest + factories
 **M1** — [x] **P2-06** create/list/get group + `me` · [x] **P2-07** join · [x] **P2-08** members
 **M2** — [x] **P2-09** wishlist + exclusions · [x] **P2-10** settings + invite rotation
-**M3** — [x] **P2-11** wish + wishes + pledge · [ ] **P2-12** kindness
+**M3** — [x] **P2-11** wish + wishes + pledge · [x] **P2-12** kindness
 **M4** — [ ] **P2-13** full handler test matrix green · [ ] **P2-14** privacy review of logs and responses
 
 ## 7. Acceptance criteria
