@@ -156,3 +156,14 @@ Cognito sent each user an invitation email. The emailed password was made perman
 - Expiry testing temporarily creates a five-minute Cognito dev app client, adds its ID to the dev API JWT audience, waits for a genuine signed ID token to expire, and verifies HTTP 401 on every route. A `finally` block restores the original audience and deletes the temporary client. Post-run AWS checks confirmed the only app client is `WarmWish-dev-web` and the authorizer audience contains only the stack's original client ID.
 - The Lambda log scan found no generated ID tokens, subject IDs, invite codes, synthetic wishlist marker, demo usernames, or assignment-field names.
 - Verification on 2026-12-19: the live dev suite passed with 128 assertions; `python -m unittest discover -s scripts/tests -v` passed all 15 tests; backend `pytest -q` passed all 181 tests; frontend lint/build passed. P3-11 observability changes and the combined M3 checkpoint will be recorded with their own task PR.
+
+## P3-11 — M3 alarms and Logs Insights query
+
+**Status:** Deployed and verified on the `warmwish-dev` stack in `ap-south-1`; no production resources were changed.
+
+- Added Lambda `Errors` and `Throttles` alarms with one-minute sums, threshold greater than zero, and missing data treated as nonbreaching.
+- Added the saved Logs Insights query `WarmWish-dev-recent-requests`, scoped to `/aws/lambda/WarmWish-dev`, with request ID, route, status, duration, and stable error code fields; sorted newest-first, limit 20.
+- `sam validate --lint` and `sam build` passed. The dev-only SAM deploy completed with CloudFormation `UPDATE_COMPLETE`.
+- The security suite's join burst triggered the throttle alarm as expected. After the burst, an authenticated read-only `GET /groups` produced a zero-throttle datapoint; both alarms returned to **OK**. The errors alarm remained **OK**.
+- AWS verification confirmed the saved query exists, the stack is healthy, and the dev Cognito/API test configuration was restored. No AWS console clicks are needed for this task.
+- P3-10 live security evidence is recorded in the parent branch; this task index records X-04 after both P3-10 and P3-11 checks.

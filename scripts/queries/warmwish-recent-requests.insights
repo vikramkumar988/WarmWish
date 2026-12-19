@@ -1,0 +1,3 @@
+fields @timestamp, requestId, routeKey, status, durationMs, errorCode
+| sort @timestamp desc
+| limit 20
