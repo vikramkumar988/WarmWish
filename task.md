@@ -61,7 +61,7 @@ Gates: M0 Foundation · M1 Auth + create/join + deployed skeleton · M2 Core Sec
 | P3-06 | Amplify Hosting + `amplify.yml` + SPA rewrite | M1 | P3-01 | ✔ |
 | P3-07 | Publish `VITE_*` values + test users in notes | M1 | P3-05 | ✔ |
 | P3-08 | Seed script (`--stack` guard, D-57) | M2 | P3-05, P2-06 | ✔ |
-| P3-09 | Smoke-test script | M2 | P4-06 | ◐ |
+| P3-09 | Smoke-test script | M2 | P4-06 | ✔ |
 | P3-10 | Security test suite (D-40) | M3 | all endpoints on dev | ☐ |
 | P3-11 | CloudWatch alarms + saved Logs Insights query | M3 | P3-05 | ☐ |
 | P3-12 | Stretch: Lambda split (D-18) | M3 | core verified | ☐ |
@@ -80,9 +80,9 @@ Gates: M0 Foundation · M1 Auth + create/join + deployed skeleton · M2 Core Sec
 | P4-01 | `matching.py`: `compute_matching`, `validate_matching` | M0 | P3-01 | ✔ |
 | P4-02 | Matching unit tests (full list + property test) | M0 | P4-01 | ✔ |
 | P4-03 | `assignments_store.py`, `draw_service.py` helpers | M1 | P2-02, P2-03 | ✔ |
-| P4-04 | `POST /draw` (one transaction) | M2 | P4-01, P4-03 | ◐ |
-| P4-05 | `GET /integrity` | M2 | P4-04 | ◐ |
-| P4-06 | `GET /reveal` (freeze-then-disclose) | M2 | P4-04 | ◐ |
+| P4-04 | `POST /draw` (one transaction) | M2 | P4-01, P4-03 | ✔ |
+| P4-05 | `GET /integrity` | M2 | P4-04 | ✔ |
+| P4-06 | `GET /reveal` (freeze-then-disclose) | M2 | P4-04 | ✔ |
 | P4-07 | `POST /withdraw` (4 branches) | M3 | P4-04, P4-06 | ☐ |
 | P4-08 | Rescue tasks list/resolve + `POST /complete` | M3 | P4-07 | ☐ |
 | P4-09 | Race / concurrency tests | M3 | P4-07 | ☐ |
@@ -106,7 +106,7 @@ Gates: M0 Foundation · M1 Auth + create/join + deployed skeleton · M2 Core Sec
 
 - [x] **X-01 — M0:** all four contributors confirmed they read the docs, raised any vetoes, and accepted the ownership table (confirmed by the user on 2026-12-18).
 - [x] **X-02 — M1:** owner confirmed production sign-in persists after refresh and `/groups` loads without an API error (2026-12-19).
-- [ ] **X-03 — M2:** pending P4 PR merge and deployment of the draw/reveal handlers; P3-08 seed data exists in dev and P3-09 is ready to run.
+- [x] **X-03 — M2:** P4 PR #22 and P3 PR #23 merged; `warmwish-dev` deployed in `ap-south-1`; five-user create → join → exclusions → draw → integrity → reveal smoke passed on 2026-12-19 (6/6 integrity checks, 5 unique recipients; smoke group `7870cf32fa595481`).
 
 ## Cross-cutting acceptance checklist (Part 3 verifies at M4)
 

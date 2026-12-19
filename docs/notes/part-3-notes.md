@@ -133,7 +133,7 @@ Cognito sent each user an invitation email. The emailed password was made perman
 
 ## P3-08/P3-09 — M2 seed and smoke scripts
 
-**Status:** P3-08 is implemented and run on dev. P3-09 is implemented and its offline tests pass; the live run is waiting for P4-04..06 to merge and deploy.
+**Status:** P3-08 and P3-09 are implemented and run on dev. X-03 passed after P4-04..06 merged and deployed.
 
 - Added `scripts/m2_common.py`, `scripts/seed.py`, and `scripts/smoke_test.py`. Both commands require `--stack dev|prod`; production also requires `--confirm-prod`.
 - `seed.py` reads stack outputs from CloudFormation, creates six confirmed Cognito demo users with email delivery suppressed, then uses the authenticated public API to create an OPEN six-member group, populate wishlists, and add a directed exclusion. It never writes seed records directly to DynamoDB.
@@ -142,4 +142,6 @@ Cognito sent each user an invitation email. The emailed password was made perman
 - `smoke_test.py` creates a separate five-user group through the API, sets wishlists and one exclusion, draws, verifies all six integrity checks, reads the integrity endpoint, and confirms each reveal is a private, non-self assignment and that recipients form a permutation.
 - Offline verification: Python 3.12 `py_compile` passed for the scripts; `python -m unittest discover -s scripts/tests -v` passed all 12 tests, including mocked seed and five-user smoke flows. CI now runs these offline tests.
 - Cross-part M2 checks on 2026-12-19: the merged P1 frontend passes `npm run lint` and `npm run build`; P4's handler branch passes 18 draw/reveal tests and the full backend suite (129 passed).
-- Live P3-09/X-03 remains pending because the P4 draw/reveal feature branch has not yet merged or deployed. Run `python scripts/smoke_test.py --stack dev --profile warmwish` after that deployment. Reset both seed and smoke data with `python scripts/seed.py --stack dev --profile warmwish --reset`.
+- Merge evidence: P4 draw/reveal PR #22 and P3 seed/smoke PR #23 merged to `main` on 2026-12-19.
+- Deployment: `sam validate --lint --template-file infrastructure/template.yaml` and `sam build --template-file infrastructure/template.yaml` passed with Python 3.12.10. The reviewed `main` template/code was deployed to `warmwish-dev` with `Stage=dev`, `AmplifyOrigin=https://warmwish-web-ap-south.amplify.app`, region `ap-south-1`; CloudFormation confirmed `UPDATE_COMPLETE` and the Lambda/API were updated. SAM printed successful stack outputs but exited nonzero while writing optional telemetry metadata to the restricted Windows profile; the independent CloudFormation status check confirmed the deployment completed.
+- Live verification: `python scripts/smoke_test.py --stack dev --profile warmwish` passed on 2026-12-19: five users completed create → join → wishlist/exclusion → draw → integrity → reveal; all 6 integrity checks passed and the 5 revealed recipients were unique. Smoke group `7870cf32fa595481` is tracked in the local ignored `.warmwish-dev-demo.json`. Reset demo groups/users only with `python scripts/seed.py --stack dev --profile warmwish --reset`.
