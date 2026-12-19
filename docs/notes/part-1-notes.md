@@ -55,6 +55,17 @@
 - On 2026-12-19, `npm run lint` and `npm run build` passed after these M2 UI changes.
 - The UI cannot yet be called end-to-end complete: Part 2's wishlist/exclusion handlers and Part 4's draw, integrity, and reveal handlers must be merged and deployed before real-API verification or checkpoint X-03.
 
+## P1-13 to P1-16 — M3 frontend implementation
+
+**Status:** frontend implementation is complete on `part-1/p1-m3-pages`; local lint/build and live API flows have not been run in this work session.
+
+- The draw flow maps `NO_VALID_MATCHING`, `NOT_ENOUGH_PARTICIPANTS`, and `DRAW_CONFLICT` to actionable messages; a conflict refreshes group, members, and integrity, and offers a retry while the group remains open. The integrity panel shows the six contract checks, draw version, and participant count without exposing assignments.
+- Withdrawal is unavailable to the organizer and after completion. Other members see status-specific confirmation copy, then leave to `/groups` with the outcome message. Organizer rescue tasks include loading/error/empty states, offline-action guidance, idempotent resolve controls, and exchange completion.
+- Winter Warmth supports setting, clearing, and pledge-locked wishes; pledge/unpledge controls show the caller's own pledge state, explain anonymity, handle pledge races, and show empty/loading/error states. Wish text follows the 140-character limit.
+- Kindness displays the eight fixed challenges and the signed-in member's own completion count only, with per-action pending and error feedback; there is no leaderboard.
+- The development-only draw-conflict control is now hidden from production builds.
+- The UI consumes the frozen `api.js` function contracts. End-to-end checks still depend on the matching Part 2 / Part 4 handlers being merged and deployed, and the frontend build/lint acceptance checks remain pending.
+
 ## Verification
 
 - `npm run build` passed: Vite 7.3.8, 2,330 modules, 6.58 seconds.
