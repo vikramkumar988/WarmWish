@@ -44,6 +44,17 @@
 - On 2026-12-18, `npm run lint` and `npm run build` passed from `frontend/` on the current `main` content.
 - This closes the frontend implementation tasks only. It does not record checkpoint X-02; that still needs the deployed dev stack and a successful login followed by `GET /groups`.
 
+## P1-09 to P1-12 — M2 frontend implementation
+
+**Status:** frontend screens are implemented and lint/build clean on `part-1/p1-m2-pages`; end-to-end M2 API flows remain pending the Part 2 and Part 4 endpoints.
+
+- The dashboard shows the group status stepper, budget, member wishlist and exclusion progress, and organizer settings / invite controls. Settings edit the name and budget; settings and invite rotation are disabled after the group leaves `OPEN`. Rescue-task requests are limited to organizers during `REVEALING`.
+- The wishlist enforces the 20-item and 80-character limits from `LIMITS`, keeps the privacy note, and becomes read-only after completion.
+- Exclusions use the caller's `memberRef` values, omit self, cap selection at 10, explain directed semantics, and become read-only once the group is no longer `OPEN`.
+- Reveal starts the gift opening animation and calls `GET /reveal` only from the gift-box tap, animates the recipient card, launches confetti for a normal recipient, and displays the `recipientWithdrawn` notice without dereferencing a missing recipient.
+- On 2026-12-19, `npm run lint` and `npm run build` passed after these M2 UI changes.
+- The UI cannot yet be called end-to-end complete: Part 2's wishlist/exclusion handlers and Part 4's draw, integrity, and reveal handlers must be merged and deployed before real-API verification or checkpoint X-03.
+
 ## Verification
 
 - `npm run build` passed: Vite 7.3.8, 2,330 modules, 6.58 seconds.
