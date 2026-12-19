@@ -26,9 +26,9 @@ Gates: M0 Foundation · M1 Auth + create/join + deployed skeleton · M2 Core Sec
 | P1-14 | Withdraw flow, rescue-task panel, complete | M3 | P4-07, P4-08 | ✔ |
 | P1-15 | Winter Warmth page | M3 | P2-11 | ✔ |
 | P1-16 | Kindness page | M3 | P2-12 | ✔ |
-| P1-17 | Snowfall, reduced motion, loading/error states | M4 | – | ☐ |
-| P1-18 | Responsive pass + screenshots for README | M4 | P1-09..16 | ☐ |
-| P1-19 | Real-API integration complete, prod build verified | M4 | P3-13 | ☐ |
+| P1-17 | Snowfall, reduced motion, loading/error states | M4 | – | ✔ |
+| P1-18 | Responsive pass + screenshots for README | M4 | P1-09..16 | ✔ |
+| P1-19 | Real-API integration complete, prod build verified | M4 | P3-13 | ✔ |
 
 ## Part 2 — Backend core (`docs/parts/part-2-backend-api.md`)
 
@@ -46,7 +46,7 @@ Gates: M0 Foundation · M1 Auth + create/join + deployed skeleton · M2 Core Sec
 | P2-10 | `PUT /settings`, `POST /invite` | M2 | P2-06 | ✔ |
 | P2-11 | `PUT /wish` (own + pledge), `GET /wishes` | M3 | P2-08 | ✔ |
 | P2-12 | `GET/POST /kindness` | M3 | P2-03 | ✔ |
-| P2-13 | Handler tests complete (happy, 400, 403, 404, 409) | M4 | per handler | ☐ |
+| P2-13 | Handler tests complete (happy, 400, 403, 404, 409) | M4 | per handler | ✔ |
 | P2-14 | Log/response privacy review | M4 | P2-13 | ☐ |
 
 ## Part 3 — AWS, security, delivery (`docs/parts/part-3-aws-security-delivery.md`)
@@ -65,12 +65,12 @@ Gates: M0 Foundation · M1 Auth + create/join + deployed skeleton · M2 Core Sec
 | P3-10 | Security test suite (D-40) | M3 | all endpoints on dev | ✔ |
 | P3-11 | CloudWatch alarms + saved Logs Insights query | M3 | P3-05 | ✔ |
 | P3-12 | Stretch: Lambda split (D-18) | M3 | core verified | ☐ |
-| P3-13 | Production deploy + verification | M4 | M3 exit | ☐ |
-| P3-14 | `docs/api-documentation.md` from `INTERFACES.md` | M4 | – | ☐ |
+| P3-13 | Production deploy + verification | M4 | M3 exit | ✔ |
+| P3-14 | `docs/api-documentation.md` from `INTERFACES.md` | M4 | – | ✔ |
 | P3-15 | README (all required sections, accurate AI tools) | M4 | P1-18, P4-11 | ☐ |
 | P3-16 | AWS proof screenshots | M4 | P3-13 | ☐ |
-| P3-17 | Verify public repo + public URL (fresh browser) | M4 | P3-13 | ☐ |
-| P3-18 | Demo script + recording plan (< 3 min) | M4 | P1-18 | ☐ |
+| P3-17 | Verify public repo + public URL (fresh browser) | M4 | P3-13 | ✔ |
+| P3-18 | Demo script + recording plan (< 3 min) | M4 | P1-18 | ✔ |
 | P3-19 | Keep `task.md` / `roadmap.md` current | all | – | ✔ |
 
 ## Part 4 — Matching, draw, reveal, QA (`docs/parts/part-4-algorithm-draw-qa.md`)
@@ -87,8 +87,8 @@ Gates: M0 Foundation · M1 Auth + create/join + deployed skeleton · M2 Core Sec
 | P4-08 | Rescue tasks list/resolve + `POST /complete` | M3 | P4-07 | ✔ |
 | P4-09 | Race / concurrency tests | M3 | P4-07 | ✔ |
 | P4-10 | Privacy/authorization tests incl. "no route lists assignments" | M3 | P4-06 | ✔ |
-| P4-11 | E2E scenarios on dev stack | M4 | P3-09 | ☐ |
-| P4-12 | Regression run + bug triage list | M4 | P4-11 | ☐ |
+| P4-11 | E2E scenarios on dev stack | M4 | P3-09 | ✔ |
+| P4-12 | Regression run + bug triage list | M4 | P4-11 | ✔ |
 
 ## Cross-part checkpoints
 
@@ -108,12 +108,13 @@ Gates: M0 Foundation · M1 Auth + create/join + deployed skeleton · M2 Core Sec
 - [x] **X-02 — M1:** owner confirmed production sign-in persists after refresh and `/groups` loads without an API error (2026-12-19).
 - [x] **X-03 — M2:** P4 PR #22 and P3 PR #23 merged; `warmwish-dev` deployed in `ap-south-1`; five-user create → join → exclusions → draw → integrity → reveal smoke passed on 2026-12-19 (6/6 integrity checks, 5 unique recipients; smoke group `7870cf32fa595481`).
 - [x] **X-04 — M3:** Part 4's withdrawal tests cover OPEN, drawn-valid, drawn-invalid, and REVEALING outcomes plus rescue/complete; the full backend suite passed (181 tests), Part 1 M3 tasks are merged, frontend lint/build passed, and the live P3-10 suite passed on `warmwish-dev` with 128 assertions (2026-12-19).
+- [x] **X-06 — M4:** production smoke test passed for the five-user create → join → wishlist/exclusion → draw → integrity → reveal flow (6/6 integrity checks and five unique recipients); production routes and signed-in refresh were also verified on the live Amplify URL (2026-12-19). See `docs/notes/part-3-notes.md`.
 
 ## Cross-cutting acceptance checklist (Part 3 verifies at M4)
 
-- [ ] No route returns a list of assignments; organizer has no special assignment access
-- [ ] Non-member → 404 on every group route; missing JWT → 401
-- [ ] Draw is one transaction; no partial assignments possible
-- [ ] After first reveal, assignment rows never change
-- [ ] No sensitive data in CloudWatch logs; no secrets in Git
+- [x] No route returns a list of assignments; organizer has no special assignment access (P3-10 / P4-10 evidence)
+- [x] Non-member → 404 on every group route; missing JWT → 401 (P3-10 evidence)
+- [x] Draw is one transaction; no partial assignments possible (P4 race and transaction tests)
+- [x] After first reveal, assignment rows never change (P4 reveal/withdraw race tests)
+- [x] No sensitive data in CloudWatch logs; no secrets in Git (P3-10 log scan and CI secret scan)
 - [ ] Public repo, public deployed URL, README complete, AI tools list accurate, demo < 3 minutes

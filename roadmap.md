@@ -13,6 +13,10 @@ Owner of this file: Part 3. Detailed tasks: `task.md` and `docs/parts/`.
 | **M3** | Reliability & differentiation | Withdraw (all 4 branches), rescue tasks, complete; race tests green; integrity panel; Winter Warmth + kindness; seed script + smoke test; security suite passes on dev |
 | **M4** | Ship | Prod stack + Amplify prod verified; E2E and security tests on prod/dev recorded; polish + a11y; README, screenshots, AWS proof, accurate AI-tools list; demo script and recording; repo public; deployed URL works from a fresh browser |
 
+### M4 status (2026-12-19)
+
+Production stack and Amplify deployment are live. P1-17–19, P2-13, and P4-11–12 have evidence in the part notes; production smoke, public route fallback, and signed-in refresh checks passed. Part 3 API documentation, demo script, and fresh-browser public URL verification are complete. M4 is **not yet closed**: P2-14 remains unchecked by its owner; P3-15 awaits the actual demo recording link; P3-16 needs AWS console proof screenshots; X-05 feature freeze and X-07 team demo rehearsal have not been recorded. A fresh live P4 dev E2E rerun is also blocked until the local AWS CLI profile is restored; the prior recorded P4 offline E2E and P3 live smoke/security evidence remain available in the notes.
+
 ## 2. Parallel lanes
 
 ```mermaid
