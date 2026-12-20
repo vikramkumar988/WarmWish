@@ -23,9 +23,9 @@ class P3SecuritySuiteTests(unittest.TestCase):
         routes = load_route_table()
         probes = route_probes("group-probe")
 
-        self.assertEqual(len(routes), 21)
+        self.assertEqual(len(routes), 22)
         self.assertEqual({probe.key for probe in probes}, set(routes))
-        self.assertEqual(sum(probe.group_scoped for probe in probes), 19)
+        self.assertEqual(sum(probe.group_scoped for probe in probes), 20)
         self.assertFalse(any("assignment" in probe.key.lower() for probe in probes))
 
     def test_private_field_detector_checks_nested_responses(self) -> None:

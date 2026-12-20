@@ -17,7 +17,7 @@ Contents: 1 Conventions · 2 Errors · 3 Routes · 4 Group · 5 Members/exclusio
   ```json
   { "error": { "code": "NOT_FOUND", "message": "Human readable, no private data", "requestId": "abc-123" } }
   ```
-- **Identity of other people:** only `memberRef` (D-62). The API never returns a `sub`, email, invite hash, or `pledgedBySub`.
+- **Identity of other people:** only `memberRef` (D-62). The API never returns a `sub`, Cognito email, invite hash, or `pledgedBySub`. An organizer may explicitly share a separate contact method with active group members.
 - **Validation limits (D-51):** `groupName` 3–60 · `displayName` 1–40 · `0 ≤ budgetMin ≤ budgetMax ≤ 100000` (integers) · wishlist ≤ 20 items, each 1–80 chars · exclusions ≤ 10 · wish text 1–140. Control characters stripped; plain text only. `MIN_PARTICIPANTS = 3`, `MAX_PARTICIPANTS = 40` (D-05).
 - **Authorization order inside every group route (D-48):** 1 `sub` → 2 group exists (else 404) → 3 caller is ACTIVE member (else 404; withdrawn ⇒ 404, D-32) → 4 organizer if required (else 403) → 5 status rule (else 409) → 6 body validation (else 400).
 
@@ -72,6 +72,7 @@ Legend: **P2** = Part 2 implements · **P4** = Part 4 implements · **O** = orga
 | 19 | `GET /groups/{id}/rescue-tasks` **O** | P4 | any | Rescue tasks |
 | 20 | `POST /groups/{id}/rescue-tasks/{taskId}/resolve` **O** | P4 | any | Mark handled (idempotent) |
 | 21 | `POST /groups/{id}/complete` **O** | P4 | REVEALING | Finish exchange |
+| 22 | `PUT /groups/{id}/delivery-preferences` | P2 | any | Save or clear opt-in delivery preferences or organizer contact |
 
 There is **no** route that lists assignments. Adding one is forbidden (test-enforced by Part 4/Part 3).
 
@@ -127,6 +128,10 @@ Frontend splits the invite token at its single `.`: left = path `{id}`, right = 
 
 **`PUT /groups/{id}/wishlist`** body `{ "items": ["books", "chocolate"] }` → `{ "data": { "wishlist": [...] } }` (replaces whole list; trimmed; empty strings rejected).
 
+**`PUT /groups/{id}/delivery-preferences`** accepts `{ "preferences": { "method": "HOST", "instructions": "Meet at reception" } }` or `{ "preferences": null }` to clear. Methods are `HOST`, `MEET`, `COURIER`; instructions are optional, at most 240 characters. Returns `{ "deliveryPreferences": <preferences> | null }`. The caller's `/me` includes this field once saved. Only the matched giver's explicit `/reveal` may return the recipient's saved preferences.
+
+The organizer may instead send `{ "organizerContact": "..." }` (1–160 characters) or `{ "organizerContact": null }` to clear. Returns `{ "organizerContact": "..." | null }`. Only the organizer may write it. When shared, active members see it on the organizer's `/members` entry. It is never populated from Cognito automatically.
+
 **`PUT /groups/{id}/exclusions`** body `{ "excludedMemberRefs": ["<memberRef>"] }` → `{ "data": { "exclusions": ["<memberRef>"] } }`
 Directed (D-52). Refs must be ACTIVE members other than self, unique, ≤ 10. Transaction: Update my member item + Update group (`status = OPEN`, `inputVersion + 1`).
 
@@ -151,6 +156,7 @@ Errors: `FORBIDDEN`, `GROUP_NOT_OPEN`, `NOT_ENOUGH_PARTICIPANTS`, `NO_VALID_MATC
   "budgetMin": 300, "budgetMax": 500 } }
 ```
 If `recipientWithdrawn` is true, `wishlist` is `[]` and `winterWishText` is `null`. Idempotent. Reads only the row keyed by the caller's `sub`. First successful call freezes the draw (`DRAWN → REVEALING`) **before** responding (D-13). **The UI must call it only after an explicit tap** (D-53). Errors: `NOT_DRAWN`, `NOT_FOUND` (withdrawn / no assignment).
+The recipient object also includes `deliveryPreferences` when the active recipient has opted in. Withdrawn recipients' preferences are never returned.
 
 ## 7. Withdraw, rescue, complete (Part 4)
 
@@ -210,6 +216,7 @@ Billing on-demand; PITR prod only; no TTL (D-47). Names via env vars (D-09). **N
 **Groups** — PK `groupId` (S). Attributes: `ownerSub`, `groupName`, `inviteCodeHash`, `budgetMin`, `budgetMax`, `status` (`OPEN|DRAWN|REVEALING|COMPLETED`), `drawVersion` (N, 0), `inputVersion` (N, 0), `revealStartedAt` (S|NULL), `createdAt`, `integrityReport` (M|NULL), `rescueTasks` (L of M; shape in §7).
 
 **Members** — PK `groupId` (S), SK `userSub` (S). Attributes: `displayName`, `wishlist` (L of S), `exclusions` (L of S — **subs** internally), `memberStatus` (`ACTIVE|WITHDRAWN`), `joinedAt`, `winterWish` (M|NULL: `{text, status, createdAt, pledgedBySub?}`), `kindnessCompleted` (L of S), `GSI1PK` = `USER#<sub>`, `GSI1SK` = `GROUP#<groupId>`.
+Optional `deliveryPreferences` (M|NULL: `{method, instructions}`) and `organizerContact` (S|NULL, organizer only) hold explicitly shared handover information.
 **GSI1** — PK `GSI1PK`, SK `GSI1SK`, projection `INCLUDE` (`groupId`, `memberStatus`).
 
 **Assignments** (confidential) — PK `groupId` (S), SK `giverSub` (S). Attributes: `recipientSub`, `drawVersion`, `createdAt`. Only `services/assignments_store.py` (Part 4) may touch this table.
@@ -290,6 +297,7 @@ HTTP API payload v2. `lambda_handler(event, context)` dispatches on `event["rout
 | `GET /groups/{id}/members` | `handlers.members:list_members` |
 | `GET /groups/{id}/me` | `handlers.me:get_me` |
 | `PUT /groups/{id}/wishlist` | `handlers.wishlist:put_wishlist` |
+| `PUT /groups/{id}/delivery-preferences` | `handlers.delivery:put_delivery` |
 | `PUT /groups/{id}/exclusions` | `handlers.exclusions:put_exclusions` |
 | `PUT /groups/{id}/wish` | `handlers.wish:put_wish` |
 | `GET /groups/{id}/wishes` | `handlers.wish:get_wishes` |
