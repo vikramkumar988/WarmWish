@@ -9,15 +9,6 @@ export { KindnessPage } from './components/KindnessPage.jsx';
 import { LIMITS } from './constants/limits.js';
 import { Button, Card, EmptyState, ErrorState, GiftBox, Input, Modal, SnowFall, Spinner, StatusBadge, Stepper } from './components/index.jsx';
 
-const INTEGRITY_ITEMS = [
-  ['noSelfAssignments', 'No self assignments'],
-  ['exclusionsRespected', 'Exclusions respected'],
-  ['everyGiverHasOneRecipient', 'Every giver has one recipient'],
-  ['everyRecipientAppearsOnce', 'Every recipient appears once'],
-  ['noPartialAssignments', 'No partial assignments'],
-  ['savedAtomically', 'Saved atomically'],
-];
-
 function drawErrorMessage(error) {
   const messages = {
     NO_VALID_MATCHING: 'These exclusions do not allow a fair draw. Ask members to review their exclusions, then try again.',
@@ -77,6 +68,7 @@ export function DashboardPage() {
   const { data: group, error, busy, refresh } = useAsync(() => api.getGroup(id), [id]);
   const members = useAsync(() => api.listMembers(id), [id]);
   const integrity = useAsync(() => api.getIntegrity(id), [id]);
+  const me = useAsync(() => api.getMe(id), [id]);
   const rescue = useAsync(
     () => group?.isOrganizer && group.status === 'REVEALING' ? api.listRescueTasks(id) : Promise.resolve({ tasks: [] }),
     [id, group?.isOrganizer, group?.status],
@@ -148,7 +140,6 @@ export function DashboardPage() {
   const roster = members.data?.members || [];
   const report = integrity.data?.integrityReport;
   const canDraw = group.status === 'OPEN' && roster.length >= 3;
-  const integrityChecks = report?.checks || {};
   const rescueTasks = rescue.data?.tasks || [];
   async function leaveGroup() {
     setWithdrawBusy(true);
@@ -189,8 +180,8 @@ export function DashboardPage() {
             <span className="avatar">{member.displayName?.slice(0, 1)?.toUpperCase()}</span>
             <b>{member.displayName}{member.isMe ? ' (you)' : ''}</b>
             <span>{member.isOrganizer ? 'Host' : ''}</span>
-            <span className="progress-chip">{member.hasWishlist ? 'Wishlist ✓' : 'Wishlist ·'}</span>
-            <span className="progress-chip">{member.hasExclusions ? 'Exclusions ✓' : 'Exclusions ·'}</span>
+            {group.status === 'OPEN' && <><span className="progress-chip">{member.hasWishlist ? 'Wishlist ✓' : 'Wishlist ·'}</span>
+            <span className="progress-chip">{member.hasExclusions ? 'Exclusions ✓' : 'Exclusions ·'}</span></>}
           </div>) : <EmptyState title="No active members yet.">Invite people to join your circle to get the exchange started.</EmptyState>}
         </div>
         <div className="quick-links">
@@ -207,12 +198,11 @@ export function DashboardPage() {
       </Card>
       <aside className="dashboard-side">
         <Card className="side-card"><span className="step-icon"><Gift size={20} /></span><h3>Your surprise</h3>
-          <p>{group.status === 'OPEN' ? 'The host will draw names when everyone is ready.' : 'Your private match is waiting.'}</p>
-          {group.status !== 'OPEN' && <Button as={Link} to={`/groups/${id}/reveal`}>Reveal my match <ArrowRight size={15} /></Button>}
+          <p>{group.status === 'OPEN' ? 'The host will draw names when everyone is ready.' : me.data?.matchRevealed ? 'Your match is ready to view.' : 'Your private match is waiting.'}</p>
+          {group.status !== 'OPEN' && <Button as={Link} to={`/groups/${id}/reveal`}>{me.data?.matchRevealed ? 'View my match' : 'Reveal my match'} <ArrowRight size={15} /></Button>}
         </Card>
         <Card className="side-card"><span className="eyebrow">Draw integrity</span><h3>{report ? 'A fair draw, checked.' : 'No draw yet'}</h3>
-          {integrity.busy ? <Spinner label="Checking the draw" /> : integrity.error ? <ErrorState message={integrity.error} onRetry={integrity.refresh} /> : report && <><p>{report.participantCount} participants · {Object.values(integrityChecks).filter(Boolean).length}/{INTEGRITY_ITEMS.length} checks passed{report.drawVersion != null ? ` · draw v${report.drawVersion}` : ''}</p>
-            <div className="integrity-list">{INTEGRITY_ITEMS.map(([name,label]) => <span key={name} className={integrityChecks[name] ? 'integrity-pass' : 'integrity-fail'}>{integrityChecks[name] ? '✓' : '×'} {label}</span>)}</div></>}
+          {integrity.busy ? <Spinner label="Checking the draw" /> : integrity.error ? <ErrorState message={integrity.error} onRetry={integrity.refresh} /> : report && <p>{report.participantCount} participants · Draw checked.</p>}
         </Card>
         {group.isOrganizer && <Card className="side-card organizer-card"><span className="eyebrow">Host corner</span><h3>Keep the circle cosy.</h3>
           <Button onClick={doDraw} disabled={!canDraw || drawBusy}>{drawBusy ? 'Drawing…' : 'Draw names'}</Button>
@@ -267,6 +257,7 @@ const DELIVERY_LABELS = { HOST: 'Organizer handover', MEET: 'Meet in person', CO
 function DeliveryPreferences({ id, initial }) {
   const [method, setMethod] = useState(initial?.method || '');
   const [instructions, setInstructions] = useState(initial?.instructions || '');
+  const [address, setAddress] = useState(initial?.address || '');
   const [consent, setConsent] = useState(Boolean(initial));
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -275,8 +266,8 @@ function DeliveryPreferences({ id, initial }) {
     event.preventDefault();
     setBusy(true); setMessage(''); setError('');
     try {
-      await api.putDelivery(id, method ? { method, instructions: instructions.trim() } : null);
-      if (!method) setInstructions('');
+      await api.putDelivery(id, method ? { method, instructions: instructions.trim(), ...(['MEET', 'COURIER'].includes(method) && address.trim() ? { address: address.trim() } : {}) } : null);
+      if (!method) { setInstructions(''); setAddress(''); }
       setMessage(method ? 'Delivery preferences saved for your matched sender.' : 'Delivery sharing has been cleared.');
     } catch (err) { setError(err.message || 'Could not save delivery preferences.'); }
     finally { setBusy(false); }
@@ -288,7 +279,8 @@ function DeliveryPreferences({ id, initial }) {
         <option value="">Do not share a preference</option>
         {Object.entries(DELIVERY_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
       </select></label>
-      {method && <><label className="field"><span>Optional instructions</span><textarea maxLength={240} value={instructions} onChange={event => { setInstructions(event.target.value); setConsent(false); setMessage(''); }} placeholder="For example, meet at the college reception after class" /></label>
+      {method && <>{['MEET', 'COURIER'].includes(method) && <label className="field"><span>{method === 'MEET' ? 'Meeting location or address (optional)' : 'Delivery address (optional)'}</span><textarea maxLength={240} value={address} onChange={event => { setAddress(event.target.value); setConsent(false); setMessage(''); }} placeholder={method === 'MEET' ? 'Public meeting place and address' : 'Street, city and postal code'} /></label>}
+        <label className="field"><span>Optional instructions</span><textarea maxLength={240} value={instructions} onChange={event => { setInstructions(event.target.value); setConsent(false); setMessage(''); }} placeholder="For example, meet at the college reception after class" /></label>
         <small className="muted-copy">Only include contact or delivery details you’re comfortable sharing with your matched sender. Avoid a home address if a public handover works.</small>
         <label className="delivery-consent"><input type="checkbox" checked={consent} onChange={event => setConsent(event.target.checked)} required /> I agree to share these details with my matched sender after reveal.</label></>}
       <Button type="submit" disabled={busy || Boolean(method && !consent)}>{busy ? 'Saving…' : 'Save delivery preferences'}</Button>
@@ -392,6 +384,8 @@ export function ExclusionsPage() {
   </PageFrame>;
 }
 
+const GIFT_STEPS = [['PLANNING', 'Planning'], ['PURCHASED', 'Purchased'], ['DELIVERED', 'Delivered']];
+
 function GiftReceipt({ id, readOnly }) {
   const { data, error, busy, refresh, setData } = useAsync(() => api.getMe(id), [id]);
   const [saving, setSaving] = useState(false);
@@ -402,9 +396,12 @@ function GiftReceipt({ id, readOnly }) {
     catch (err) { setSaveError(err.message || 'Could not update your receipt.'); }
     finally { setSaving(false); }
   }
-  return <section className="gift-tracking"><h3>My gift receipt</h3>
+  const progress = data?.giftReceived ? 'DELIVERED' : data?.incomingGiftProgress || 'PLANNING';
+  return <section className="gift-tracking"><h3>Track my incoming gift</h3>
     {busy ? <Spinner /> : error ? <ErrorState message={error} onRetry={refresh} /> : <>
-      <p>{data?.giftReceived ? 'You confirmed your gift was received.' : 'Confirm when you receive your gift. Your sender can see the confirmation after reveal.'}</p>
+      <p>{data?.giftReceived ? 'You confirmed your gift was received.' : 'Your sender updates these steps. Confirm when you receive your gift.'}</p>
+      <div className="choice-list">{GIFT_STEPS.map(([status, label], index) => <label className="choice-row" key={status}><input type="checkbox" disabled checked={GIFT_STEPS.findIndex(([step]) => step === progress) >= index} />{label}</label>)}</div>
+      <Button variant="quiet" disabled={saving} onClick={refresh}>Refresh gift status</Button>
       {!readOnly && <Button variant="quiet" disabled={saving} onClick={() => confirm(!data?.giftReceived)}>{saving ? 'Saving…' : data?.giftReceived ? 'Undo confirmation' : 'Confirm gift received'}</Button>}
     </>}
     {saveError && <p className="inline-error" role="alert">{saveError}</p>}
@@ -424,11 +421,12 @@ function GiftProgress({ id, recipientConfirmed, onRefresh }) {
   }
   return <section className="gift-tracking"><h3>My gift progress</h3>
     {busy ? <Spinner /> : error ? <ErrorState message={error} onRetry={refresh} /> : <>
-      <p>Current step · {current === 'PLANNING' ? 'Planning' : current === 'PURCHASED' ? 'Purchased' : 'Delivered'}</p>
-      {data?.group?.status === 'REVEALING' && <div className="inline-actions">
-        {[['PLANNING', 'Planning'], ['PURCHASED', 'Mark purchased'], ['DELIVERED', 'Mark delivered']].map(([status, label]) =>
-          <Button key={status} variant="quiet" disabled={saving || current === status} onClick={() => update(status)}>{label}</Button>)}
-      </div>}
+      <div className="choice-list">{GIFT_STEPS.map(([status, label], index) =>
+        <label className="choice-row" key={status}><input type="checkbox"
+          checked={Boolean(recipientConfirmed) || GIFT_STEPS.findIndex(([step]) => step === current) >= index}
+          disabled={saving || recipientConfirmed || data?.group?.status !== 'REVEALING' || index === 0}
+          onChange={event => update(event.target.checked ? status : GIFT_STEPS[index - 1][0])} />{label}</label>)}
+      </div>
       <p>{recipientConfirmed ? 'Your recipient confirmed receipt.' : 'Your recipient has not confirmed receipt yet.'}</p>
       <Button variant="quiet" disabled={saving} onClick={async () => { setSaveError(''); try { await onRefresh(); } catch (err) { setSaveError(err.message || 'Could not refresh receipt.'); } }}>Refresh receipt status</Button>
     </>}
@@ -449,6 +447,7 @@ function RevealDelivery({ id, preferences }) {
   return <section className="reveal-delivery" aria-labelledby="delivery-title"><h3 id="delivery-title">Gift delivery</h3>
     {method && <p><strong>{DELIVERY_LABELS[method] || 'Delivery preference'}</strong></p>}
     <HostHandover id={id} handover={method === 'HOST' || !method} />
+    {preferences?.address && <p className="delivery-instructions">{method === 'MEET' ? 'Meeting location' : 'Delivery address'} · {preferences.address}</p>}
     {preferences?.instructions && <p className="delivery-instructions">{preferences.instructions}</p>}
     {!method && <p>Your recipient hasn’t shared delivery instructions yet.</p>}
   </section>;
@@ -457,9 +456,26 @@ function RevealDelivery({ id, preferences }) {
 export function RevealPage() {
   const { id } = useParams();
   const [result, setResult] = useState(null);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(true);
   const [boxOpened, setBoxOpened] = useState(false);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    async function restore() {
+      setBusy(true); setError(''); setResult(null); setBoxOpened(false);
+      try {
+        const me = await api.getMe(id);
+        if (me.matchRevealed) {
+          const value = await api.reveal(id);
+          if (active) { setResult(value); setBoxOpened(true); }
+        }
+      } catch (err) { if (active) setError(err.message || 'Could not restore your match.'); }
+      finally { if (active) setBusy(false); }
+    }
+    restore();
+    return () => { active = false; };
+  }, [id]);
 
   async function open() {
     setBoxOpened(true);
@@ -479,7 +495,7 @@ export function RevealPage() {
 
   return <PageFrame title={result ? 'A little surprise, just for you.' : 'Your gift is waiting.'} subtitle={result ? 'Keep this secret close.' : 'When you’re ready, tap the gift to reveal your match.'}>
     <Card className="reveal-card">
-      {!result ? <><GiftBox onOpen={open} opened={boxOpened} />{busy && <Spinner label="Unwrapping your surprise" />}</>
+      {!result ? <>{busy ? <Spinner label="Opening your surprise" /> : <GiftBox onOpen={open} opened={boxOpened} />}</>
         : result.recipientWithdrawn ? <div className="recipient-card"><Heart size={34} /><h2>Plans changed, kindness stays.</h2><p>Your match stepped away. Check with the host before buying a gift. The host can review any rescue tasks in the group dashboard.</p></div>
           : <div className="recipient-card"><div className="recipient-label">You’re gifting to</div><h2>{result.recipient.displayName}</h2>
             <p className="recipient-budget">Gift budget · ₹{result.budgetMin} – ₹{result.budgetMax}</p>

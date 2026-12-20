@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from handlers.delivery import public_preferences
+from handlers.gift_progress import GIFT_STATUSES, save_sender_progress
 from services import assignments_store, database
 from services.authorization import load_group_access
 from services.constants import (
@@ -119,6 +120,18 @@ def handle_reveal(ctx: RequestContext) -> dict[str, Any]:
         raise ApiError(500, "INTERNAL_ERROR", "Reveal data is unavailable")
 
     preferences = None if recipient_withdrawn else public_preferences(recipient.get("deliveryPreferences"))
+    if access.member.get("matchRevealedVersion") != assignment["drawVersion"]:
+        try:
+            database.update_item(
+                "members", {"groupId": group_id, "userSub": access.member["userSub"]},
+                "SET matchRevealedVersion = :version", condition="memberStatus = :active",
+                values={":version": assignment["drawVersion"], ":active": MEMBER_STATUS_ACTIVE},
+            )
+        except database.ConditionalCheckFailed:
+            raise ApiError(404, "NOT_FOUND", "Group not found") from None
+    previous_progress = access.member.get("giftProgress")
+    if not recipient_withdrawn and previous_progress in GIFT_STATUSES and not recipient.get("incomingGiftProgress"):
+        save_sender_progress(group, access.member, previous_progress, sync_only=True)
     return ok(
         {
             "drawVersion": assignment["drawVersion"],

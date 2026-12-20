@@ -22,7 +22,11 @@ def public_preferences(value: Any) -> dict[str, str] | None:
     instructions = value.get("instructions", "")
     if not isinstance(instructions, str) or len(instructions) > 240:
         return None
-    return {"method": value["method"], "instructions": instructions}
+    result = {"method": value["method"], "instructions": instructions}
+    address = value.get("address")
+    if value["method"] in {"MEET", "COURIER"} and isinstance(address, str) and 0 < len(address) <= 240:
+        result["address"] = address
+    return result
 
 
 def put_delivery(ctx: RequestContext) -> dict[str, Any]:
@@ -51,12 +55,18 @@ def put_delivery(ctx: RequestContext) -> dict[str, Any]:
     if value is not None:
         if not isinstance(value, dict):
             raise ApiError(400, "VALIDATION_ERROR", "Invalid preferences")
-        reject_unknown_keys(value, {"method", "instructions"})
+        reject_unknown_keys(value, {"method", "instructions", "address"})
         method = value.get("method")
         if not isinstance(method, str) or method not in DELIVERY_METHODS:
             raise ApiError(400, "VALIDATION_ERROR", "Invalid delivery method")
         instructions = clean_text(value.get("instructions", ""), 0, 240, "instructions")
         preferences = {"method": method, "instructions": instructions}
+        if "address" in value:
+            address = clean_text(value["address"], 0, 240, "address")
+            if address and method not in {"MEET", "COURIER"}:
+                raise ApiError(400, "VALIDATION_ERROR", "Address is only available for meeting or courier delivery")
+            if address:
+                preferences["address"] = address
     try:
         database.update_item(
             "members", {"groupId": access.group["groupId"], "userSub": access.member["userSub"]},

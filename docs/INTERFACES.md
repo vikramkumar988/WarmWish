@@ -131,11 +131,11 @@ Frontend splits the invite token at its single `.`: left = path `{id}`, right = 
 
 **`PUT /groups/{id}/wishlist`** body `{ "items": ["books", "chocolate"] }` → `{ "data": { "wishlist": [...] } }` (replaces whole list; trimmed; empty strings rejected).
 
-**`PUT /groups/{id}/delivery-preferences`** accepts `{ "preferences": { "method": "HOST", "instructions": "Meet at reception" } }` or `{ "preferences": null }` to clear. Methods are `HOST`, `MEET`, `COURIER`; instructions are optional, at most 240 characters. Returns `{ "deliveryPreferences": <preferences> | null }`. The caller's `/me` includes this field once saved. Only the matched giver's explicit `/reveal` may return the recipient's saved preferences.
+**`PUT /groups/{id}/delivery-preferences`** accepts `{ "preferences": { "method": "HOST", "instructions": "Meet at reception" } }` or `{ "preferences": null }` to clear. Methods are `HOST`, `MEET`, `COURIER`; instructions are optional, at most 240 characters. `MEET` and `COURIER` also accept an optional `address` of up to 240 characters. Returns `{ "deliveryPreferences": <preferences> | null }`. The caller's `/me` includes this field once saved. Only the matched giver's explicit `/reveal` may return the recipient's saved preferences.
 
 The organizer may instead send `{ "organizerContact": "..." }` (1–160 characters) or `{ "organizerContact": null }` to clear. Returns `{ "organizerContact": "..." | null }`. Only the organizer may write it. When shared, active members see it on the organizer's `/members` entry. It is never populated from Cognito automatically.
 
-**`PUT /groups/{id}/gift-progress`** accepts exactly `{ "status": "PLANNING" | "PURCHASED" | "DELIVERED" }` or `{ "received": true | false }` during `REVEALING`. The response contains `giftProgress` or `giftReceived` respectively. Both are self-reported and returned only to the caller via `/me`. A matched giver's explicit reveal includes `recipient.giftReceived: true` when confirmed. No sender identity is shared with the recipient, and progress is not listed to the organizer.
+**`PUT /groups/{id}/gift-progress`** accepts exactly `{ "status": "PLANNING" | "PURCHASED" | "DELIVERED" }` or `{ "received": true | false }` during `REVEALING`. The response contains `giftProgress` or `giftReceived` respectively. The recipient sees the giver's self-reported status as `incomingGiftProgress` on their own `/me`. A matched giver's explicit reveal includes `recipient.giftReceived: true` when confirmed. No sender identity is shared with the recipient, and progress is not listed to the organizer. The caller's `/me` also returns `matchRevealed` to restore an already opened match.
 
 **`PUT /groups/{id}/exclusions`** body `{ "excludedMemberRefs": ["<memberRef>"] }` → `{ "data": { "exclusions": ["<memberRef>"] } }`
 Directed (D-52). Refs must be ACTIVE members other than self, unique, ≤ 10. Transaction: Update my member item + Update group (`status = OPEN`, `inputVersion + 1`).
@@ -224,8 +224,8 @@ Billing on-demand; PITR prod only; no TTL (D-47). Names via env vars (D-09). **N
 **Groups** — PK `groupId` (S). Attributes: `ownerSub`, `groupName`, `inviteCodeHash`, `budgetMin`, `budgetMax`, `status` (`OPEN|DRAWN|REVEALING|COMPLETED`), `drawVersion` (N, 0), `inputVersion` (N, 0), `revealStartedAt` (S|NULL), `createdAt`, `integrityReport` (M|NULL), `rescueTasks` (L of M; shape in §7).
 
 **Members** — PK `groupId` (S), SK `userSub` (S). Attributes: `displayName`, `wishlist` (L of S), `exclusions` (L of S — **subs** internally), `memberStatus` (`ACTIVE|WITHDRAWN`), `joinedAt`, `winterWish` (M|NULL: `{text, status, createdAt, pledgedBySub?}`), `kindnessCompleted` (L of S), `GSI1PK` = `USER#<sub>`, `GSI1SK` = `GROUP#<groupId>`.
-Optional `deliveryPreferences` (M|NULL: `{method, instructions}`) and `organizerContact` (S|NULL, organizer only) hold explicitly shared handover information.
-Optional `giftProgress` (S) and `giftReceived` (BOOL) record self-reported progress and receipt. Groups may store `exchangeDate` (S|NULL).
+Optional `deliveryPreferences` (M|NULL: `{method, instructions, address?}`) and `organizerContact` (S|NULL, organizer only) hold explicitly shared handover information.
+Optional `giftProgress` and `incomingGiftProgress` (S), `giftReceived` (BOOL), and `matchRevealedVersion` (N) record self-reported progress, receipt, and the revealed draw version. Groups may store `exchangeDate` (S|NULL).
 **GSI1** — PK `GSI1PK`, SK `GSI1SK`, projection `INCLUDE` (`groupId`, `memberStatus`).
 
 **Assignments** (confidential) — PK `groupId` (S), SK `giverSub` (S). Attributes: `recipientSub`, `drawVersion`, `createdAt`. Only `services/assignments_store.py` (Part 4) may touch this table.

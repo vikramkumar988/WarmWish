@@ -43,12 +43,14 @@ def test_progress_and_receipt_are_private_and_reveal_scoped(aws_tables):
     assert call(route, body={"status": "PURCHASED"})[0] == 409
     assert call("POST /groups/{id}/draw", body={})[0] == 200
     assert call("GET /groups/{id}/reveal")[0] == 200
+    assert call("GET /groups/{id}/me")[1]["data"]["matchRevealed"] is True
     recipient = assignments_store.get_own(GROUP_ID, ORGANIZER_SUB, consistent=True)["recipientSub"]
     assert call(route, "outsider", {"received": True})[0] == 404
     assert call(route, body={"status": "PURCHASED", "userSub": recipient})[0] == 400
     assert call(route, body={"status": "UNKNOWN"})[0] == 400
     assert call(route, body={"received": 1})[0] == 400
     assert call(route, body={"status": "PURCHASED"})[0] == 200
+    assert call("GET /groups/{id}/me", recipient)[1]["data"]["incomingGiftProgress"] == "PURCHASED"
     assert call(route, recipient, {"received": True})[0] == 200
     own = call("GET /groups/{id}/me")[1]["data"]
     assert own["giftProgress"] == "PURCHASED" and "giftReceived" not in own
@@ -56,5 +58,6 @@ def test_progress_and_receipt_are_private_and_reveal_scoped(aws_tables):
     assert revealed["giftReceived"] is True and "giftProgress" not in revealed
     members = call("GET /groups/{id}/members")[1]["data"]
     assert "giftReceived" not in json.dumps(members) and "giftProgress" not in json.dumps(members)
+    assert "incomingGiftProgress" not in json.dumps(members)
     assert call(route, recipient, {"received": False})[0] == 200
     assert "giftReceived" not in call("GET /groups/{id}/reveal")[1]["data"]["recipient"]

@@ -24,6 +24,8 @@ def seed():
 
 @pytest.mark.parametrize("preferences", [[], {}, {"method": []}, {"method": "OTHER"},
                                          {"method": "HOST", "instructions": "x" * 241},
+                                         {"method": "HOST", "address": "Private address"},
+                                         {"method": "COURIER", "address": "x" * 241},
                                          {"method": "HOST", "recipientSub": "user-b"}])
 def test_invalid_preferences_rejected(aws_tables, preferences):
     seed()
@@ -49,6 +51,17 @@ def test_preferences_are_private_to_owner_and_matched_giver(aws_tables):
     revealed = call("GET /groups/{id}/reveal", ORGANIZER_SUB)[1]["data"]
     assert revealed["recipientWithdrawn"] is True
     assert "deliveryPreferences" not in revealed["recipient"]
+
+
+@pytest.mark.parametrize("method", ["MEET", "COURIER"])
+def test_address_only_shared_with_matched_sender(aws_tables, method):
+    seed()
+    assert call("POST /groups/{id}/draw", ORGANIZER_SUB, {})[0] == 200
+    recipient = assignments_store.get_own(GROUP_ID, ORGANIZER_SUB, consistent=True)["recipientSub"]
+    preferences = {"method": method, "address": "College reception, Pune"}
+    assert call("PUT /groups/{id}/delivery-preferences", recipient, {"preferences": preferences})[0] == 200
+    assert "College reception" not in json.dumps(call("GET /groups/{id}/members", ORGANIZER_SUB)[1])
+    assert call("GET /groups/{id}/reveal", ORGANIZER_SUB)[1]["data"]["recipient"]["deliveryPreferences"]["address"] == preferences["address"]
 
 
 def test_sharing_can_be_cleared(aws_tables):

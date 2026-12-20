@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from services import database
+from services import assignments_store, database
 from services.authorization import load_group_access
 from services.constants import GROUP_STATUS_REVEALING, MEMBER_STATUS_ACTIVE
 from services.context import RequestContext
@@ -15,6 +15,33 @@ from services.validation import reject_unknown_keys
 GIFT_STATUSES = frozenset({"PLANNING", "PURCHASED", "DELIVERED"})
 
 
+def save_sender_progress(group: dict, member: dict, status: str, *, sync_only: bool = False) -> None:
+    """Mirror a giver's progress onto the recipient's own record without revealing the giver."""
+    group_id, giver = group["groupId"], member["userSub"]
+    assignment = assignments_store.get_own(group_id, giver, consistent=True)
+    if not assignment or assignment.get("drawVersion") != group.get("drawVersion"):
+        raise ApiError(409, "INVALID_GROUP_STATE", "Your current match is unavailable")
+    recipient = assignment.get("recipientSub")
+    if not isinstance(recipient, str) or recipient == giver:
+        raise ApiError(409, "INVALID_GROUP_STATE", "Your current match is unavailable")
+    condition = "memberStatus = :active"
+    values = {":status": status, ":active": MEMBER_STATUS_ACTIVE}
+    if sync_only:
+        condition += " AND giftProgress = :status"
+    actions = [
+        {"op": "update", "table": "members", "key": {"groupId": group_id, "userSub": giver},
+         "update": "SET giftProgress = :status", "condition": condition, "values": values},
+        {"op": "update", "table": "members", "key": {"groupId": group_id, "userSub": recipient},
+         "update": "SET incomingGiftProgress = :status", "condition": "memberStatus = :active",
+         "values": values},
+    ]
+    try:
+        database.transact_write(actions)
+    except database.TransactionCanceled:
+        if not sync_only:
+            raise ApiError(409, "INVALID_GROUP_STATE", "The match changed. Please refresh.") from None
+
+
 def put_gift_progress(ctx: RequestContext) -> dict[str, Any]:
     """Update only the caller's own progress or receipt during the exchange."""
     access = load_group_access(ctx, allowed_statuses={GROUP_STATUS_REVEALING}, consistent=True)
@@ -23,7 +50,8 @@ def put_gift_progress(ctx: RequestContext) -> dict[str, Any]:
         status = ctx.body["status"]
         if not isinstance(status, str) or status not in GIFT_STATUSES:
             raise ApiError(400, "VALIDATION_ERROR", "Invalid gift status")
-        attribute, value = "giftProgress", status
+        save_sender_progress(access.group, access.member, status)
+        return ok({"giftProgress": status})
     elif set(ctx.body) == {"received"} and isinstance(ctx.body["received"], bool):
         attribute, value = "giftReceived", ctx.body["received"]
     else:
