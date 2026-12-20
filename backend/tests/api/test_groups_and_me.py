@@ -244,6 +244,7 @@ def test_get_me_returns_refs_and_hides_pledger_and_subs(aws_tables):
         "memberRef": refs.member_ref(gid, "user-2"),
         "displayName": "Ravi",
         "isOrganizer": False,
+        "matchRevealed": False,
         "wishlist": ["books", "hoodie"],
         "exclusions": [
             refs.member_ref(gid, "secret-excluded-sub-1"),

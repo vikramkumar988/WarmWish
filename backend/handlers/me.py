@@ -23,7 +23,7 @@ def _format_winter_wish(raw_wish: Any) -> dict[str, Any] | None:
 
 def get_me(ctx: RequestContext) -> dict[str, Any]:
     """GET /groups/{id}/me — return the caller's own wishlist, exclusions (as refs), and wish."""
-    access = load_group_access(ctx)
+    access = load_group_access(ctx, consistent=True)
     group_id = access.group["groupId"]
     member = access.member
 
@@ -42,5 +42,10 @@ def get_me(ctx: RequestContext) -> dict[str, Any]:
             **({"organizerContact": member.get("organizerContact")} if access.is_organizer and "organizerContact" in member else {}),
             **({"giftProgress": member["giftProgress"]} if "giftProgress" in member else {}),
             **({"giftReceived": member["giftReceived"]} if "giftReceived" in member else {}),
+            **({"incomingGiftProgress": member["incomingGiftProgress"]} if "incomingGiftProgress" in member else {}),
+            "matchRevealed": bool(
+                member.get("matchRevealedVersion") == access.group.get("drawVersion")
+                and member.get("matchRevealedVersion") is not None
+            ) or bool(member.get("giftProgress")),
         }
     )

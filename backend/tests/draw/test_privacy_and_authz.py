@@ -52,6 +52,7 @@ _ALLOWED_ASSIGNMENTS_STORE_IMPORTERS: frozenset[str] = frozenset(
     {
         "handlers/draw.py",
         "handlers/reveal.py",
+        "handlers/gift_progress.py",
         "handlers/withdraw.py",
         "handlers/delete_group.py",
         "services/draw_service.py",
@@ -85,6 +86,13 @@ def test_only_approved_handlers_import_assignments_store():
                     if any(alias.name == "services.assignments_store" for alias in node.names):
                         importers.add(rel)
     assert importers <= _ALLOWED_ASSIGNMENTS_STORE_IMPORTERS
+    progress = (backend_dir / "handlers/gift_progress.py").read_text(encoding="utf-8")
+    progress_calls = {
+        node.attr for node in ast.walk(ast.parse(progress))
+        if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name)
+        and node.value.id == "assignments_store"
+    }
+    assert progress_calls == {"get_own"}
     deletion = (backend_dir / "handlers/delete_group.py").read_text(encoding="utf-8")
     calls = {
         node.attr for node in ast.walk(ast.parse(deletion))

@@ -110,7 +110,7 @@ export async function updateSettings(groupId, body) { const group = requireGroup
 export async function rotateInvite(groupId) { requireGroup(groupId); if (!isOrganizer(groupId)) throw new ApiError(403, 'FORBIDDEN', 'Only the organizer can update invites.'); return delay({ inviteToken: `${groupId}.MOCKGIFT42` }); }
 export async function putWishlist(groupId, items) { const me = ownMember(groupId); if (!me) throw new ApiError(404, 'NOT_FOUND', 'This group could not be found.'); me.wishlist = [...items]; return delay({ wishlist: [...items] }); }
 export async function putDelivery(groupId, preferences) { requireGroup(groupId); const me = ownMember(groupId); me.deliveryPreferences = preferences && { ...preferences }; return delay({ deliveryPreferences: me.deliveryPreferences }); }
-export async function putGiftProgress(groupId, body) { const group = requireGroup(groupId); if (group.status !== 'REVEALING') throw new ApiError(409, 'INVALID_GROUP_STATE', 'The exchange is not in progress.'); const me = ownMember(groupId); if ('status' in body) { me.giftProgress = body.status; return delay({ giftProgress: me.giftProgress }); } me.giftReceived = body.received; return delay({ giftReceived: me.giftReceived }); }
+export async function putGiftProgress(groupId, body) { const group = requireGroup(groupId); if (group.status !== 'REVEALING') throw new ApiError(409, 'INVALID_GROUP_STATE', 'The exchange is not in progress.'); const me = ownMember(groupId); if ('status' in body) { me.giftProgress = body.status; const recipientRef = state.assignments.get(groupId)?.[me.memberRef]; const recipient = memberList(groupId).find(item => item.memberRef === recipientRef); if (recipient) recipient.incomingGiftProgress = body.status; return delay({ giftProgress: me.giftProgress }); } me.giftReceived = body.received; return delay({ giftReceived: me.giftReceived }); }
 export async function putOrganizerContact(groupId, contact) { requireGroup(groupId); if (!isOrganizer(groupId)) throw new ApiError(403, 'FORBIDDEN', 'Only the organizer can share a contact.'); ownMember(groupId).organizerContact = contact; return delay({ organizerContact: contact }); }
 export async function putExclusions(groupId, excludedMemberRefs) { const me = ownMember(groupId); if (!me) throw new ApiError(404, 'NOT_FOUND', 'This group could not be found.'); me.exclusions = [...excludedMemberRefs]; return delay({ exclusions: [...me.exclusions] }); }
 export async function putWish(groupId, body) {
@@ -175,7 +175,8 @@ export async function reveal(groupId) {
   const group = requireGroup(groupId); if (group.status === 'OPEN') throw new ApiError(409, 'NOT_DRAWN', 'The organizer has not drawn names yet.');
   const members = memberList(groupId); const recipientRef = state.assignments.get(groupId)?.[currentUser.memberRef];
   if (!recipientRef) throw new ApiError(404, 'NOT_FOUND', 'Your match could not be found.');
-  group.status = 'REVEALING'; group.revealStartedAt ||= now();
+  if (group.status === 'DRAWN') group.status = 'REVEALING'; group.revealStartedAt ||= now();
+  ownMember(groupId).matchRevealed = true;
   const member = members.find(item => item.memberRef === recipientRef);
   return delay({ drawVersion: group.drawVersion, recipientWithdrawn: !member, recipient: member ? { displayName: member.displayName, wishlist: member.wishlist ?? [], winterWishText: member.winterWish?.text ?? null, ...(member.deliveryPreferences ? { deliveryPreferences: member.deliveryPreferences } : {}), ...(member.giftReceived ? { giftReceived: true } : {}) } : null, budgetMin: group.budgetMin, budgetMax: group.budgetMax, ...(group.exchangeDate ? { exchangeDate: group.exchangeDate } : {}) });
 }
