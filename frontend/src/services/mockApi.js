@@ -1,3 +1,4 @@
+import { KINDNESS_CHALLENGES } from '../constants/kindness.js';
 const delay = (value, ms = 130) => new Promise(resolve => setTimeout(() => resolve(structuredClone(value)), ms));
 const state = { groups: [], members: new Map(), wishes: new Map(), kindness: new Map(), rescue: new Map(), integrity: new Map(), assignments: new Map(), drawConflicts: new Set(), withdrawnMembers: new Map() };
 let currentUser = null;
@@ -123,8 +124,39 @@ export async function putWish(groupId, body) {
 }
 export async function pledgeWish(groupId, memberRef, pledge) { return putWish(groupId, { memberRef, pledge }); }
 export async function getWishes(groupId) { requireGroup(groupId); return delay({ wishes: state.wishes.get(groupId) ?? [] }); }
-export async function getKindness(groupId) { requireGroup(groupId); return delay({ completedChallengeIds: state.kindness.get(key(groupId)) ?? [] }); }
-export async function completeChallenge(groupId, challengeId) { requireGroup(groupId); const list = state.kindness.get(key(groupId)) ?? []; if (!list.includes(challengeId)) list.push(challengeId); state.kindness.set(key(groupId), list); return delay({ completedChallengeIds: list }); }
+const kindnessLists = new Map();
+function kindnessState(groupId) {
+  const saved = kindnessLists.get(key(groupId));
+  const tasks = saved?.tasks ?? KINDNESS_CHALLENGES.map(task => ({ id: task.id, title: task.title }));
+  const completed = state.kindness.get(key(groupId)) ?? [];
+  return { challenges: tasks.map(task => ({ challengeId: task.id, text: task.title, completed: completed.includes(task.id) })),
+    completedChallengeIds: tasks.filter(task => completed.includes(task.id)).map(task => task.id), version: saved?.version ?? 0 };
+}
+export async function getKindness(groupId) { requireGroup(groupId); return delay(kindnessState(groupId)); }
+export async function putKindness(groupId, tasks, version) {
+  const group = requireGroup(groupId);
+  if (group.status === 'COMPLETED') throw new ApiError(409, 'INVALID_GROUP_STATE', 'This exchange is complete.');
+  if (kindnessState(groupId).version !== version) throw new ApiError(409, 'KINDNESS_CONFLICT', 'Your list changed. Refresh and try again.');
+  kindnessLists.set(key(groupId), { tasks, version: version + 1 });
+  return delay(kindnessState(groupId));
+}
+export async function completeChallenge(groupId, challengeId) {
+  requireGroup(groupId);
+  if (!kindnessState(groupId).challenges.some(task => task.challengeId === challengeId)) throw new ApiError(400, 'VALIDATION_ERROR', 'Invalid task.');
+  const list = state.kindness.get(key(groupId)) ?? [];
+  if (!list.includes(challengeId)) list.push(challengeId);
+  state.kindness.set(key(groupId), list);
+  return delay({ challengeId, completed: true, kindnessCompleted: list });
+}
+export async function deleteGroup(groupId) {
+  const group = requireGroup(groupId);
+  if (!isOrganizer(groupId)) throw new ApiError(403, 'FORBIDDEN', 'Only the organizer can delete this group.');
+  if (group.status !== 'COMPLETED') throw new ApiError(409, 'INVALID_GROUP_STATE', 'Only completed groups can be deleted.');
+  state.groups = state.groups.filter(item => item.groupId !== groupId);
+  state.members.delete(groupId); state.assignments.delete(groupId); state.wishes.delete(groupId);
+  state.rescue.delete(groupId); state.integrity.delete(groupId);
+  return delay({ deleted: true });
+}
 export async function draw(groupId) {
   const group = requireGroup(groupId); if (!isOrganizer(groupId)) throw new ApiError(403, 'FORBIDDEN', 'Only the organizer can draw names.');
   if (group.status !== 'OPEN') throw new ApiError(409, 'GROUP_NOT_OPEN', 'The draw is no longer open.');
@@ -149,6 +181,11 @@ export async function reveal(groupId) {
 }
 export async function withdraw(groupId) {
   const group = requireGroup(groupId);
+  if (group.status === 'COMPLETED') {
+    const departing = ownMember(groupId);
+    state.members.set(groupId, memberList(groupId).filter(member => member.memberRef !== departing.memberRef));
+    return delay({ outcome: 'LEFT_COMPLETED', groupStatus: 'COMPLETED' });
+  }
   if (isOrganizer(groupId)) throw new ApiError(409, 'ORGANIZER_CANNOT_WITHDRAW', 'The organizer cannot leave this group.');
   if (group.status === 'COMPLETED') throw new ApiError(409, 'INVALID_GROUP_STATE', 'This group is already complete.');
   const departing = ownMember(groupId);

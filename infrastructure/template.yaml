@@ -245,6 +245,7 @@ Resources:
           - GET
           - POST
           - PUT
+          - DELETE
           - OPTIONS
       DefaultRouteSettings:
         ThrottlingBurstLimit: 50
@@ -292,6 +293,12 @@ Resources:
             ApiId: !Ref WarmWishHttpApi
             Path: /groups/{id}
             Method: GET
+        DeleteGroup:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref WarmWishHttpApi
+            Path: /groups/{id}
+            Method: DELETE
         JoinGroup:
           Type: HttpApi
           Properties:
@@ -364,6 +371,12 @@ Resources:
             ApiId: !Ref WarmWishHttpApi
             Path: /groups/{id}/kindness
             Method: GET
+        PutKindness:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref WarmWishHttpApi
+            Path: /groups/{id}/kindness
+            Method: PUT
         PostKindness:
           Type: HttpApi
           Properties:

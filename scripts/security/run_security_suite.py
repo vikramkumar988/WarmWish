@@ -89,8 +89,8 @@ def load_route_table() -> dict[str, str]:
 
 def route_probes(group_id: str) -> list[RouteProbe]:
     routes = load_route_table()
-    if len(routes) != 23:
-        raise SecurityFailure("The deployed contract expects 23 API routes")
+    if len(routes) != 25:
+        raise SecurityFailure("The deployed contract expects 25 API routes")
     if any("assignment" in f"{key} {handler}".lower() for key, handler in routes.items()):
         raise SecurityFailure("A route appears to expose assignments")
 
@@ -120,6 +120,8 @@ def route_probes(group_id: str) -> list[RouteProbe]:
             body = {"text": "Security probe"}
         elif key == "POST /groups/{id}/kindness":
             body = {"challengeId": "kc-01"}
+        elif key == "PUT /groups/{id}/kindness":
+            body = {"tasks": [], "version": 0}
         elif method == "POST":
             body = {}
         paths[key] = (method, path, body)
@@ -273,8 +275,8 @@ class DevSecuritySuite:
         group_id, _invite_code = self._create_group(0, [1, 3, 4])
         routes = route_probes(group_id)
         group_routes = [route for route in routes if route.group_scoped]
-        if len(group_routes) != 21:
-            raise SecurityFailure("The route table no longer has 21 group-scoped routes")
+        if len(group_routes) != 23:
+            raise SecurityFailure("The route table no longer has 23 group-scoped routes")
 
         members_response = _request(
             self.config.api_url, "GET", f"/groups/{group_id}/members", token=self.tokens[0]

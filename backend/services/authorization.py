@@ -90,7 +90,7 @@ def load_group_access(
     group_id = ctx.group_id
 
     group = database.get_group(group_id, consistent=consistent)
-    if group is None:
+    if group is None or group.get("status") == "DELETING":
         raise ApiError(404, "NOT_FOUND", "Group not found")
 
     member = database.get_member(group_id, sub, consistent=consistent)

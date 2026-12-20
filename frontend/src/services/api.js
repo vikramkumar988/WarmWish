@@ -77,6 +77,7 @@ export const putWish = (id, body) => apiCall('putWish', `/groups/${encoded(id)}/
 export const pledgeWish = (id, memberRef, pledge) => putWish(id, { memberRef, pledge });
 export const getWishes = id => apiCall('getWishes', `/groups/${encoded(id)}/wishes`, 'GET', undefined, [id]);
 export const getKindness = id => apiCall('getKindness', `/groups/${encoded(id)}/kindness`, 'GET', undefined, [id]);
+export const putKindness = (id, tasks, version) => apiCall('putKindness', `/groups/${encoded(id)}/kindness`, 'PUT', { tasks, version }, [id, tasks, version]);
 export const completeChallenge = (id, challengeId) => apiCall('completeChallenge', `/groups/${encoded(id)}/kindness`, 'POST', { challengeId }, [id, challengeId]);
 export const draw = id => apiCall('draw', `/groups/${encoded(id)}/draw`, 'POST', {}, [id]);
 export async function simulateScenario(id, scenario) {
@@ -86,6 +87,7 @@ export async function simulateScenario(id, scenario) {
 export const getIntegrity = id => apiCall('getIntegrity', `/groups/${encoded(id)}/integrity`, 'GET', undefined, [id]);
 export const reveal = id => apiCall('reveal', `/groups/${encoded(id)}/reveal`, 'GET', undefined, [id]);
 export const withdraw = id => apiCall('withdraw', `/groups/${encoded(id)}/withdraw`, 'POST', {}, [id]);
+export const deleteGroup = id => apiCall('deleteGroup', `/groups/${encoded(id)}`, 'DELETE', undefined, [id]);
 export const listRescueTasks = id => apiCall('listRescueTasks', `/groups/${encoded(id)}/rescue-tasks`, 'GET', undefined, [id]);
 export const resolveRescueTask = (id, taskId) => apiCall('resolveRescueTask', `/groups/${encoded(id)}/rescue-tasks/${encoded(taskId)}/resolve`, 'POST', {}, [id, taskId]);
 export const completeGroup = id => apiCall('completeGroup', `/groups/${encoded(id)}/complete`, 'POST', {}, [id]);
