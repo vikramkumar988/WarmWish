@@ -28,6 +28,14 @@ Gift exchanges often leave people juggling chat messages, guessing what to buy, 
 5. Arrange the gift handover, update its progress, and confirm receipt.
 6. The host completes the exchange. Explore Winter Warmth and the kindness list from the circle.
 
+## Screenshots
+
+| Desktop landing page | Mobile landing page |
+|---|---|
+| ![WarmWish desktop landing page](screenshots/ui/landing-desktop.png) | ![WarmWish mobile landing page](screenshots/ui/landing-mobile.png) |
+
+![WarmWish signed-in groups page](screenshots/ui/groups-production.png)
+
 ## AWS architecture
 
 ```mermaid
@@ -43,6 +51,13 @@ flowchart LR
 ```
 
 Amplify hosts the frontend. Cognito authenticates users and API Gateway validates their token. Lambda checks group membership and implements the draw, privacy rules, and gift lifecycle. DynamoDB stores group data and private assignments. CloudWatch provides logs and alarms. AWS SAM defines the backend infrastructure in [infrastructure/template.yaml](infrastructure/template.yaml).
+
+## Data model
+
+- **Groups** hold the budget, organizer, invite state, and exchange status.
+- **Members** hold membership, private preferences, gift progress, and kindness tasks.
+- **Assignments** hold private giver-to-recipient matches.
+- **GSI1** supports listing a user's active groups.
 
 ## Privacy and security
 
