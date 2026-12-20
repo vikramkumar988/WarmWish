@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Link, Navigate, Outlet, useLocation, useNavigate, useOutletContext, useParams, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, Outlet, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import confetti from 'canvas-confetti';
-import { ArrowLeft, ArrowRight, Check, Copy, Gift, Heart, LogOut, Plus, Snowflake, Trash2 } from 'lucide-react';
+import { ArrowRight, Check, Copy, Gift, Heart, LogOut, Plus, Trash2 } from 'lucide-react';
 import * as auth from './services/auth.js';
 import * as api from './services/api.js';
-import { KINDNESS_CHALLENGES } from './constants/kindness.js';
+export { AuthPage } from './components/AuthPage.jsx';
+export { KindnessPage } from './components/KindnessPage.jsx';
 import { LIMITS } from './constants/limits.js';
 import { Button, Card, EmptyState, ErrorState, GiftBox, Input, Modal, SnowFall, Spinner, StatusBadge, Stepper } from './components/index.jsx';
 
@@ -32,6 +33,7 @@ function withdrawalOutcomeMessage(outcome) {
     REDRAWN: 'You left the group. The draw was refreshed for everyone.',
     DRAW_INVALIDATED: 'You left the group. The host can review the group and draw again.',
     FROZEN_RESCUE_CREATED: 'You left after the reveal began. The host will arrange any needed rescue gift.',
+    LEFT_COMPLETED: 'The completed group was removed from your list.',
   };
   return messages[outcome] || 'You left the group.';
 }
@@ -58,12 +60,6 @@ export function Protected() { const location = useLocation(); const [user, setUs
 
 export function Landing() { return <main className="page-shell"><SnowFall/><section className="hero"><div className="hero-copy"><div className="eyebrow"><span/> A kinder kind of Secret Santa</div><h1>Make someone’s<br/><em>winter warmer.</em></h1><p className="hero-lede">Bring your people a little closer with thoughtful gifts, private wishes, and small acts of kindness.</p><div className="hero-actions"><Button as={Link} to="/groups/new">Start a group <ArrowRight size={17}/></Button><a className="text-link" href="#how-it-works">Explore WarmWish</a></div><div className="trust-note"><Heart size={16}/> Your gift match stays yours alone.</div></div><div className="hero-art" aria-label="A wrapped winter gift" role="img"><div className="halo"/><div className="sparkle sparkle-one">✦</div><div className="sparkle sparkle-two">✧</div><div className="gift-card"><div className="gift-bow"><i/><i/></div><div className="gift-lid"/><div className="gift-box"><span className="gift-ribbon"/><span className="gift-ribbon vertical"/><span className="gift-stamp">for you<br/><b>with care</b></span></div><div className="gift-shadow"/></div><div className="floating-note"><Heart size={15} fill="currentColor"/> A thoughtful surprise</div><span className="art-caption">A little joy, wrapped just for you</span></div></section><section className="how-section" id="how-it-works"><div className="section-heading"><span className="eyebrow">The lovely little plan</span><h2>Good things happen when we <em>show up.</em></h2><p>Gather, share a few wishes, and make someone's winter warmer.</p></div><div className="steps-grid">{[['01','Gather your people','Create a group, set a comfy budget, and invite your friends with one link.'],['02','Share a few wishes','Add gift ideas and gentle exclusions so every surprise feels just right.'],['03','Make winter warmer','Reveal your match privately, then pass a little kindness along.']].map(([n,title,desc])=><Card className="step-card" key={n}><span className="step-number">{n}</span><span className="step-icon"><Gift size={21}/></span><h3>{title}</h3><p>{desc}</p></Card>)}</div></section></main>; }
 
-export function AuthPage() {
-  const [mode, setMode] = useState('login'); const [form, setForm] = useState({ name: '', email: '', password: '', code: '' }); const [busy, setBusy] = useState(false); const [error, setError] = useState(''); const [params] = useSearchParams(); const nav = useNavigate(); const { setUser } = useOutletContext();
-  const change = e => setForm({ ...form, [e.target.name]: e.target.value });
-  async function submit(e) { e.preventDefault(); setError(''); setBusy(true); try { if (mode === 'register') { await auth.register(form); setMode('verify'); } else if (mode === 'verify') { await auth.verifyRegistration(form.email, form.code); setMode('login'); } else { const result = await auth.login(form); if (!result.isSignedIn) { const step = result.nextStep?.signInStep; setError(step ? `Sign-in needs another step (${step.replaceAll('_', ' ').toLowerCase()}). Please complete that verification.` : 'Sign-in did not complete. Please check your details and try again.'); return; } if (!result.user) throw new Error('Sign-in succeeded, but your account session is not ready. Please try again.'); setUser?.(result.user); nav(params.get('returnTo') || '/groups', { replace: true }); } } catch (err) { setError(err.message || 'Please try again.'); } finally { setBusy(false); } }
-  return <main className="auth-layout"><Card className="auth-card"><Link className="back-link" to="/"><ArrowLeft size={15}/> Back home</Link><div className="eyebrow"><span/> {mode === 'verify' ? 'One quick check' : 'A little winter magic'}</div><h1>{mode === 'verify' ? 'Check your email.' : mode === 'register' ? 'Join the circle.' : 'Welcome back.'}</h1><p>{mode === 'verify' ? 'Enter the confirmation code we sent you.' : 'Sign in to find your people and start something warm.'}</p><form onSubmit={submit} className="stack-form">{mode === 'register' && <Input id="name" label="Your name" name="name" autoComplete="name" required maxLength={LIMITS.displayName.max} value={form.name} onChange={change}/>}<Input id="email" label="Email address" name="email" type="email" autoComplete="email" required value={form.email} onChange={change}/>{mode === 'verify' ? <Input id="code" label="Confirmation code" name="code" inputMode="numeric" required value={form.code} onChange={change}/> : <Input id="password" label="Password" name="password" type="password" autoComplete={mode === 'register' ? 'new-password' : 'current-password'} minLength={8} required value={form.password} onChange={change}/>}<Button type="submit" disabled={busy}>{busy ? 'One moment…' : mode === 'verify' ? 'Verify email' : mode === 'register' ? 'Create account' : 'Sign in'} <ArrowRight size={16}/></Button></form>{error && <p className="inline-error" role="alert">{error}</p>}{mode !== 'verify' && <p className="auth-switch">{mode === 'login' ? 'New to WarmWish?' : 'Already have an account?'} <button onClick={() => { setMode(mode === 'login' ? 'register' : 'login'); setError(''); }}>{mode === 'login' ? 'Create an account' : 'Sign in'}</button></p>}</Card><aside className="auth-aside"><Snowflake/><h2>There’s room<br/>for a little more <em>warmth.</em></h2><p>Private gift matches. Thoughtful wishes. A reason to reach out.</p><span>Made for the moments that bring us closer.</span></aside></main>;
-}
 
 function PageFrame({ title, subtitle, children }) { return <main className="content-wrap"><div className="page-heading"><span className="eyebrow"><span/> Your winter circle</span><h1>{title}</h1>{subtitle && <p>{subtitle}</p>}</div>{children}</main>; }
 function useAsync(load, deps) { const [data,setData]=useState(null); const [error,setError]=useState(''); const [busy,setBusy]=useState(true); const refresh=async()=>{setBusy(true);setError('');try{setData(await load());}catch(e){setError(e.message || 'Something went wrong. Please try again.');}finally{setBusy(false);}}; useEffect(()=>{refresh(); // eslint-disable-next-line react-hooks/exhaustive-deps -- this hook intentionally accepts the caller's dependency list.
@@ -204,7 +200,10 @@ export function DashboardPage() {
           <Link to={`/groups/${id}/kindness`}>Kindness <ArrowRight size={14} /></Link>
         </div>
         {roster.find(member => member.isOrganizer)?.organizerContact && <p className="callout">Organizer contact · {roster.find(member => member.isOrganizer).organizerContact}</p>}
-        {group.isOrganizer ? <><button className="plain-action" disabled title="The organizer cannot leave this group.">Leave this group</button><small className="muted-copy">The organizer cannot leave while hosting this exchange.</small></> : group.status === 'COMPLETED' ? <><button className="plain-action" disabled>Leave this group</button><small className="muted-copy">This exchange is complete.</small></> : <button className="plain-action" onClick={() => { setWithdrawError(''); setModal('withdraw'); }}>Leave this group</button>}
+        {group.status === 'COMPLETED' ? <button className="plain-action" onClick={() => { setWithdrawError(''); setModal('withdraw'); }}>Leave this group</button>
+          : group.isOrganizer ? <><button className="plain-action" disabled>Leave this group</button><small className="muted-copy">The organizer can leave after the exchange is complete.</small></>
+            : <button className="plain-action" onClick={() => { setWithdrawError(''); setModal('withdraw'); }}>Leave this group</button>}
+        {group.isOrganizer && group.status === 'COMPLETED' && <button className="plain-action" onClick={() => setModal('delete')}>Delete group</button>}
       </Card>
       <aside className="dashboard-side">
         <Card className="side-card"><span className="step-icon"><Gift size={20} /></span><h3>Your surprise</h3>
@@ -247,10 +246,17 @@ export function DashboardPage() {
       <Button type="submit" disabled={settingsBusy}>{settingsBusy ? 'Saving…' : 'Save settings'}</Button>
     </form></Modal>}
     {modal === 'withdraw' && <Modal title="Leave this group?" onClose={() => !withdrawBusy && setModal('')}>
-      <p className="callout">{group.status === 'REVEALING' ? 'The draw is frozen. The host will arrange a rescue gift if needed.' : group.status === 'DRAWN' ? 'The draw may need to be regenerated for everyone.' : 'You will be removed from this gift exchange.'}</p>
+      <p className="callout">{group.status === 'COMPLETED' ? 'This completed group will be removed from your list. Other members keep their access.' : group.status === 'REVEALING' ? 'The draw is frozen. The host will arrange a rescue gift if needed.' : group.status === 'DRAWN' ? 'The draw may need to be regenerated for everyone.' : 'You will be removed from this gift exchange.'}</p>
       {withdrawError && <p className="inline-error" role="alert">{withdrawError}</p>}
       <div className="modal-actions"><Button variant="quiet" disabled={withdrawBusy} onClick={() => setModal('')}>Stay in group</Button>
         <Button disabled={withdrawBusy} onClick={leaveGroup}>{withdrawBusy ? 'Leaving…' : 'Confirm leave'}</Button>
+      </div>
+    </Modal>}
+    {modal === 'delete' && <Modal title="Delete this group?" onClose={() => !withdrawBusy && setModal('')}>
+      <p className="callout">This permanently deletes the completed group and its records for everyone.</p>
+      {withdrawError && <p className="inline-error" role="alert">{withdrawError}</p>}
+      <div className="modal-actions"><Button variant="quiet" disabled={withdrawBusy} onClick={() => setModal('')}>Cancel</Button>
+        <Button disabled={withdrawBusy} onClick={async () => { setWithdrawBusy(true); setWithdrawError(''); try { await api.deleteGroup(id); navigate('/groups', { replace: true, state: { notice: 'Group deleted.' } }); } catch (err) { setWithdrawError(err.message || 'Could not delete group. Please retry.'); } finally { setWithdrawBusy(false); } }}>{withdrawBusy ? 'Deleting…' : 'Delete permanently'}</Button>
       </div>
     </Modal>}
   </PageFrame>;
@@ -565,43 +571,5 @@ export function WarmthPage() {
     </Card>)}</div> : <EmptyState title="No wishes to share just yet.">Check back later to see if someone in your circle could use a little help.</EmptyState>}
     {error && <p className="inline-error warmth-feedback" role="alert">{error}</p>}
     {notice && <p className="success-copy warmth-feedback" role="status">{notice}</p>}
-  </PageFrame>;
-}
-
-export function KindnessPage() {
-  const { id } = useParams();
-  const { data, error, busy, refresh } = useAsync(() => api.getKindness(id), [id]);
-  const [busyChallenge, setBusyChallenge] = useState('');
-  const [actionError, setActionError] = useState('');
-  const [notice, setNotice] = useState('');
-  const completed = data?.completedChallengeIds || [];
-
-  async function markComplete(challengeId) {
-    setBusyChallenge(challengeId); setActionError(''); setNotice('');
-    try {
-      await api.completeChallenge(id, challengeId);
-      await refresh();
-      setNotice('Kind act added to your private progress.');
-    } catch (completeError) {
-      setActionError(completeError.message || 'Could not save your progress. Please try again.');
-    } finally { setBusyChallenge(''); }
-  }
-
-  return <PageFrame title="Kindness looks good on you." subtitle="Small acts make the season warmer. This progress is just for you.">
-    {busy ? <Spinner /> : error ? <ErrorState message={error} onRetry={refresh} /> : <>
-      <p className="kindness-progress" role="status">{completed.length} of {KINDNESS_CHALLENGES.length} kind acts completed · only you can see this progress</p>
-      {actionError && <p className="inline-error" role="alert">{actionError}</p>}
-      {notice && <p className="success-copy" role="status">{notice}</p>}
-      <div className="kindness-grid">{KINDNESS_CHALLENGES.map((task, index) => {
-        const done = completed.includes(task.id);
-        return <Card className={`kindness-card ${done ? 'is-done' : ''}`} key={task.id}>
-          <span className="step-number">{String(index + 1).padStart(2, '0')}</span><span className="step-icon"><Heart size={18} /></span>
-          <h3>{task.title}</h3>
-          <Button variant={done ? 'quiet' : 'primary'} disabled={done || busyChallenge === task.id} onClick={() => markComplete(task.id)}>
-            {busyChallenge === task.id ? 'Saving…' : done ? <><Check size={15} /> Done</> : 'Mark as done'}
-          </Button>
-        </Card>;
-      })}</div>
-    </>}
   </PageFrame>;
 }

@@ -217,7 +217,7 @@ def test_withdraw_while_revealing_freezes_assignments_and_chains_rescue_tasks(aw
         assert len(database.get_group(GROUP_ID, consistent=True)["rescueTasks"]) == 1
 
 
-def test_withdraw_organizer_and_completed_group_are_rejected(aws_tables):
+def test_organizer_cannot_withdraw_until_group_is_completed(aws_tables):
     make_group(group_id=GROUP_ID, status=GROUP_STATUS_OPEN, put_item=True)
     _seed_members([ORGANIZER_SUB, "u1", "u2"])
 
@@ -233,7 +233,6 @@ def test_withdraw_organizer_and_completed_group_are_rejected(aws_tables):
         names={"#s": "status"},
         values={":c": GROUP_STATUS_COMPLETED},
     )
-    with pytest.raises(ApiError) as exc_comp:
-        withdraw_handler.handle_withdraw(_ctx("POST /groups/{id}/withdraw", "u1"))
-    assert exc_comp.value.status == 409
-    assert exc_comp.value.code == "INVALID_GROUP_STATE"
+    result = withdraw_handler.handle_withdraw(_ctx("POST /groups/{id}/withdraw", ORGANIZER_SUB))
+    assert json.loads(result["body"])["data"]["outcome"] == "LEFT_COMPLETED"
+    assert database.get_member(GROUP_ID, ORGANIZER_SUB)["memberStatus"] == "WITHDRAWN"

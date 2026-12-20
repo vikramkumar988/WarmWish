@@ -1,5 +1,5 @@
 import { Amplify } from 'aws-amplify';
-import { confirmSignUp, fetchAuthSession, getCurrentUser, signIn, signOut, signUp } from 'aws-amplify/auth';
+import { confirmSignUp, confirmResetPassword, fetchAuthSession, getCurrentUser, resetPassword, signIn, signOut, signUp } from 'aws-amplify/auth';
 import * as mock from './mockApi.js';
 
 // Mock identity lives only in memory, so never enable it in a production build.
@@ -14,6 +14,14 @@ function configure() {
 }
 export async function register({ name, email, password }) { if (mockMode) { await mock.setMockIdentity({ displayName: name, memberRef: `mock-${btoa(email).replace(/[^a-z0-9]/gi, '').slice(0, 12)}` }); return { nextStep: { signUpStep: 'CONFIRM_SIGN_UP' } }; } configure(); return signUp({ username: email, password, options: { userAttributes: { email, name } } }); }
 export async function verifyRegistration(email, code) { if (mockMode) return { isSignUpComplete: true }; configure(); return confirmSignUp({ username: email, confirmationCode: code }); }
+export async function requestPasswordReset(email) {
+  if (mockMode) return { nextStep: { resetPasswordStep: 'CONFIRM_RESET_PASSWORD_WITH_CODE' } };
+  configure(); return resetPassword({ username: email });
+}
+export async function confirmPasswordReset(email, code, password) {
+  if (mockMode) return;
+  configure(); return confirmResetPassword({ username: email, confirmationCode: code, newPassword: password });
+}
 export async function login({ email, password }) {
   if (mockMode) {
     await mock.setMockIdentity({ displayName: email.split('@')[0], memberRef: `mock-${btoa(email).replace(/[^a-z0-9]/gi, '').slice(0, 12)}` });

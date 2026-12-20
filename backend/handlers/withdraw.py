@@ -12,6 +12,7 @@ from services.constants import (
     GROUP_STATUS_OPEN,
     GROUP_STATUS_REVEALING,
     MEMBER_STATUS_ACTIVE,
+    MEMBER_STATUS_ACTIVE,
     MEMBER_STATUS_WITHDRAWN,
     MIN_PARTICIPANTS,
 )
@@ -248,6 +249,12 @@ def handle_withdraw(ctx: RequestContext) -> dict[str, Any]:
     """POST /groups/{id}/withdraw — remove caller and handle draw/rescue lifecycle."""
     for attempt in range(_MAX_ATTEMPTS):
         access = load_group_access(ctx, consistent=True)
+        if access.group.get("status") == GROUP_STATUS_COMPLETED:
+            try:
+                database.transact_write([_withdraw_member_action(access.group["groupId"], access.member["userSub"])])
+            except database.TransactionCanceled:
+                raise _draw_conflict() from None
+            return ok({"outcome": "LEFT_COMPLETED", "groupStatus": GROUP_STATUS_COMPLETED})
         if access.is_organizer:
             raise ApiError(
                 409,

@@ -68,12 +68,14 @@ Legend: **P2** = Part 2 implements · **P4** = Part 4 implements · **O** = orga
 | 15 | `POST /groups/{id}/draw` **O** | P4 | OPEN | Compute + save draw |
 | 16 | `GET /groups/{id}/integrity` | P4 | any | Integrity report |
 | 17 | `GET /groups/{id}/reveal` | P4 | DRAWN, REVEALING, COMPLETED | My recipient (**side effect: freezes**, D-53) |
-| 18 | `POST /groups/{id}/withdraw` | P4 | OPEN, DRAWN, REVEALING | Leave group |
+| 18 | `POST /groups/{id}/withdraw` | P4 | any | Leave group |
 | 19 | `GET /groups/{id}/rescue-tasks` **O** | P4 | any | Rescue tasks |
 | 20 | `POST /groups/{id}/rescue-tasks/{taskId}/resolve` **O** | P4 | any | Mark handled (idempotent) |
 | 21 | `POST /groups/{id}/complete` **O** | P4 | REVEALING | Finish exchange |
 | 22 | `PUT /groups/{id}/delivery-preferences` | P2 | any | Save or clear opt-in delivery preferences or organizer contact |
 | 23 | `PUT /groups/{id}/gift-progress` | P2 | REVEALING | Update caller's gift progress or receipt |
+| 24 | `PUT /groups/{id}/kindness` | P2 | OPEN, DRAWN, REVEALING | Edit caller's private list |
+| 25 | `DELETE /groups/{id}` **O** | P3 | COMPLETED | Permanently delete the exchange |
 
 There is **no** route that lists assignments. Adding one is forbidden (test-enforced by Part 4/Part 3).
 
@@ -172,7 +174,7 @@ The recipient object also includes `deliveryPreferences` when the active recipie
 | `DRAWN`, no valid redraw | `DRAW_INVALIDATED` | Withdraw, delete all assignments, status → `OPEN`, `drawVersion + 1`, report `null` (D-12) |
 | `REVEALING` | `FROZEN_RESCUE_CREATED` | Withdraw only; assignments untouched; rescue tasks created (D-11, D-30) |
 
-`COMPLETED` → `INVALID_GROUP_STATE`. Organizer → `ORGANIZER_CANNOT_WITHDRAW`.
+`COMPLETED` → `LEFT_COMPLETED` for any active member, including the organizer. Before completion, organizer withdrawal remains prohibited.
 
 **Rescue task** (D-30): `{ "taskId": "t_8f2c…", "type": "ORPHANED_RECIPIENT", "recipientDisplayName": "Meera", "status": "OPEN", "createdAt": "…", "resolvedAt": null }`
 **`GET /groups/{id}/rescue-tasks`** **O** → `{ "data": { "tasks": [ … ] } }` · **`POST …/rescue-tasks/{taskId}/resolve`** **O** → `{ "data": { "task": {…} } }` (idempotent).
@@ -190,7 +192,7 @@ Both keys present, neither present, or extra keys ⇒ `VALIDATION_ERROR`. Pledge
 
 ## 9. Kindness (Part 2)
 
-Fixed catalog (D-15). Frontend mirrors these in `frontend/src/constants/kindness.js`.
+The catalog below supplies the initial private list. Members may edit their own list.
 
 | id | Title |
 |---|---|
@@ -203,8 +205,11 @@ Fixed catalog (D-15). Frontend mirrors these in `frontend/src/constants/kindness
 | `kc-07` | Help a neighbour or stranger with something small |
 | `kc-08` | Thank someone who made your winter easier |
 
-**`POST /groups/{id}/kindness`** body `{ "challengeId": "kc-03" }` → `{ "data": { "completedChallengeIds": ["kc-03"] } }` (idempotent, D-34; unknown id ⇒ `VALIDATION_ERROR`).
-**`GET /groups/{id}/kindness`** → `{ "data": { "completedChallengeIds": [...] } }` (caller only; no leaderboard).
+**`POST /groups/{id}/kindness`** body `{ "challengeId": "kc-03" }` returns `challengeId`, `completed` and `kindnessCompleted` in the data envelope. Repeating a completion is safe.
+**`GET /groups/{id}/kindness`** returns `challenges` with `challengeId`, `text` and `completed`, plus `completedChallengeIds` and `version` for the caller only.
+**`PUT /groups/{id}/kindness`** accepts `{ "tasks": [{ "id": "kc-03", "title": "Check in" }], "version": 0 }` and returns the updated list in the GET format. Custom IDs use `custom-` followed by 32 lowercase hex characters. Lists allow up to 50 tasks of 1–120 characters. Stale versions return 409 `KINDNESS_CONFLICT`.
+
+**`DELETE /groups/{id}`** permanently deletes a completed group and its member and assignment records. Only the organizer may delete it. Cleanup can be retried by the organizer if interrupted.
 
 ## 10. DynamoDB schema (Part 3 creates, Parts 2/4 use)
 
@@ -307,6 +312,8 @@ HTTP API payload v2. `lambda_handler(event, context)` dispatches on `event["rout
 | `PUT /groups/{id}/wish` | `handlers.wish:put_wish` |
 | `GET /groups/{id}/wishes` | `handlers.wish:get_wishes` |
 | `GET /groups/{id}/kindness` | `handlers.kindness:get_kindness` |
+| `PUT /groups/{id}/kindness` | `handlers.kindness:put_kindness` |
+| `DELETE /groups/{id}` | `handlers.delete_group:delete_group` |
 | `POST /groups/{id}/kindness` | `handlers.kindness:post_kindness` |
 | `POST /groups/{id}/draw` | `handlers.draw:handle_draw` |
 | `GET /groups/{id}/integrity` | `handlers.draw:get_integrity` |

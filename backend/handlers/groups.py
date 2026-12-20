@@ -156,7 +156,7 @@ def list_groups(ctx: RequestContext) -> dict[str, Any]:
     groups_by_id = database.batch_get_groups(active_group_ids)
 
     ordered = sorted(
-        (groups_by_id[gid] for gid in active_group_ids if gid in groups_by_id),
+        (groups_by_id[gid] for gid in active_group_ids if gid in groups_by_id and groups_by_id[gid].get("status") != "DELETING"),
         key=lambda g: (g.get("createdAt", ""), g["groupId"]),
         reverse=True,
     )

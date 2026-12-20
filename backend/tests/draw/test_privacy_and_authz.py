@@ -23,6 +23,7 @@ _ALLOWED_ROUTES: frozenset[str] = frozenset(
         "POST /groups",
         "GET /groups",
         "GET /groups/{id}",
+        "DELETE /groups/{id}",
         "PUT /groups/{id}/settings",
         "POST /groups/{id}/invite",
         "POST /groups/{id}/join",
@@ -35,6 +36,7 @@ _ALLOWED_ROUTES: frozenset[str] = frozenset(
         "PUT /groups/{id}/wish",
         "GET /groups/{id}/wishes",
         "GET /groups/{id}/kindness",
+        "PUT /groups/{id}/kindness",
         "POST /groups/{id}/kindness",
         "POST /groups/{id}/draw",
         "GET /groups/{id}/integrity",
@@ -51,6 +53,7 @@ _ALLOWED_ASSIGNMENTS_STORE_IMPORTERS: frozenset[str] = frozenset(
         "handlers/draw.py",
         "handlers/reveal.py",
         "handlers/withdraw.py",
+        "handlers/delete_group.py",
         "services/draw_service.py",
     }
 )
@@ -63,7 +66,7 @@ def test_route_table_contains_no_list_assignments_route():
         assert "list_assignments" not in target.lower()
 
 
-def test_only_draw_reveal_withdraw_import_assignments_store():
+def test_only_approved_handlers_import_assignments_store():
     backend_dir = Path(__file__).resolve().parents[2]
     importers: set[str] = set()
     for folder in ("handlers", "services"):
@@ -82,6 +85,13 @@ def test_only_draw_reveal_withdraw_import_assignments_store():
                     if any(alias.name == "services.assignments_store" for alias in node.names):
                         importers.add(rel)
     assert importers <= _ALLOWED_ASSIGNMENTS_STORE_IMPORTERS
+    deletion = (backend_dir / "handlers/delete_group.py").read_text(encoding="utf-8")
+    calls = {
+        node.attr for node in ast.walk(ast.parse(deletion))
+        if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name)
+        and node.value.id == "assignments_store"
+    }
+    assert calls == {"query_all_keys_for_group"}
 
 
 def test_reveal_ignores_tampered_query_body_and_path_params_and_scopes_organizer(aws_tables):
