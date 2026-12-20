@@ -28,6 +28,7 @@ All routes require a valid ID token. Group routes additionally require active gr
 | `PUT /groups/{id}/settings` | Organizer | Change name or budget while open |
 | `POST /groups/{id}/invite` | Organizer | Rotate the one-time invite token |
 | `PUT /groups/{id}/wishlist` | Member | Replace the caller's wishlist |
+| `PUT /groups/{id}/gift-progress` | Member | Record private gift progress or receipt during reveal |
 | `PUT /groups/{id}/exclusions` | Member | Replace directed exclusions using `memberRef` values |
 | `PUT /groups/{id}/wish` | Member | Set a winter wish or pledge/unpledge |
 | `GET /groups/{id}/wishes` | Member | Read other active members' wishes |

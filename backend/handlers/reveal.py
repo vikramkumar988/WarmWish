@@ -128,8 +128,10 @@ def handle_reveal(ctx: RequestContext) -> dict[str, Any]:
                 "wishlist": wishlist,
                 "winterWishText": winter_wish_text,
                 **({"deliveryPreferences": preferences} if preferences is not None else {}),
+                **({"giftReceived": True} if not recipient_withdrawn and recipient.get("giftReceived") is True else {}),
             },
             "budgetMin": int(group["budgetMin"]),
             "budgetMax": int(group["budgetMax"]),
+            **({"exchangeDate": group["exchangeDate"]} if group.get("exchangeDate") else {}),
         }
     )

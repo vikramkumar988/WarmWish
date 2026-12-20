@@ -30,6 +30,7 @@ _ALLOWED_ROUTES: frozenset[str] = frozenset(
         "GET /groups/{id}/me",
         "PUT /groups/{id}/wishlist",
         "PUT /groups/{id}/delivery-preferences",
+        "PUT /groups/{id}/gift-progress",
         "PUT /groups/{id}/exclusions",
         "PUT /groups/{id}/wish",
         "GET /groups/{id}/wishes",

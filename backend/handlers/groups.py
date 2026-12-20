@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import date
 from typing import Any
 
 from services import database, invites
@@ -19,9 +20,22 @@ from services.errors import ApiError
 from services.responses import ok
 from services.validation import clean_text, reject_unknown_keys, require_budget_range
 
-_CREATE_GROUP_FIELDS = frozenset({"groupName", "budgetMin", "budgetMax", "displayName"})
-_UPDATE_SETTINGS_FIELDS = frozenset({"groupName", "budgetMin", "budgetMax"})
+_CREATE_GROUP_FIELDS = frozenset({"groupName", "budgetMin", "budgetMax", "displayName", "exchangeDate"})
+_UPDATE_SETTINGS_FIELDS = frozenset({"groupName", "budgetMin", "budgetMax", "exchangeDate"})
 _OPEN_ONLY = frozenset({GROUP_STATUS_OPEN})
+
+
+def _exchange_date(value: Any) -> str | None:
+    if value is None:
+        return None
+    if isinstance(value, str):
+        try:
+            parsed = date.fromisoformat(value)
+            if parsed.isoformat() == value:
+                return value
+        except ValueError:
+            pass
+    raise ApiError(400, "VALIDATION_ERROR", "Exchange date must be a valid YYYY-MM-DD date")
 
 
 def format_group(
@@ -43,6 +57,8 @@ def format_group(
         "isOrganizer": is_organizer,
         "memberCount": member_count,
     }
+    if group.get("exchangeDate"):
+        payload["exchangeDate"] = group["exchangeDate"]
     if is_organizer:
         rescue_tasks = group.get("rescueTasks") or []
         payload["openRescueTasks"] = sum(
@@ -65,6 +81,7 @@ def create_group(ctx: RequestContext) -> dict[str, Any]:
     display_name = clean_text(
         ctx.body.get("displayName"), DISPLAY_NAME_MIN, DISPLAY_NAME_MAX, "displayName"
     )
+    exchange_date = _exchange_date(ctx.body.get("exchangeDate"))
 
     group_id = database.new_id()
     invite_token, invite_code_hash = invites.create_invite_credentials(group_id)
@@ -85,6 +102,8 @@ def create_group(ctx: RequestContext) -> dict[str, Any]:
         "integrityReport": None,
         "rescueTasks": [],
     }
+    if exchange_date is not None:
+        group_item["exchangeDate"] = exchange_date
     member_item: dict[str, Any] = {
         "groupId": group_id,
         "userSub": sub,
@@ -190,20 +209,22 @@ def update_settings(ctx: RequestContext) -> dict[str, Any]:
     raw_min = ctx.body["budgetMin"] if "budgetMin" in ctx.body else int(group["budgetMin"])
     raw_max = ctx.body["budgetMax"] if "budgetMax" in ctx.body else int(group["budgetMax"])
     budget_min, budget_max = require_budget_range(raw_min, raw_max)
+    date_update = _exchange_date(ctx.body["exchangeDate"]) if "exchangeDate" in ctx.body else None
+    update = "SET groupName = :groupName, budgetMin = :budgetMin, budgetMax = :budgetMax"
+    values = {":groupName": group_name, ":budgetMin": budget_min,
+              ":budgetMax": budget_max, ":open": GROUP_STATUS_OPEN}
+    if "exchangeDate" in ctx.body:
+        update += ", exchangeDate = :date"
+        values[":date"] = date_update
 
     try:
         updated_group = database.update_item(
             "groups",
             {"groupId": group_id},
-            "SET groupName = :groupName, budgetMin = :budgetMin, budgetMax = :budgetMax",
+            update,
             condition="#status = :open",
             names={"#status": "status"},
-            values={
-                ":groupName": group_name,
-                ":budgetMin": budget_min,
-                ":budgetMax": budget_max,
-                ":open": GROUP_STATUS_OPEN,
-            },
+            values=values,
         )
     except database.ConditionalCheckFailed as exc:
         raise ApiError(409, "GROUP_NOT_OPEN", "Group is not open") from exc

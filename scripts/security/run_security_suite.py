@@ -89,8 +89,8 @@ def load_route_table() -> dict[str, str]:
 
 def route_probes(group_id: str) -> list[RouteProbe]:
     routes = load_route_table()
-    if len(routes) != 22:
-        raise SecurityFailure("The deployed contract expects 22 API routes")
+    if len(routes) != 23:
+        raise SecurityFailure("The deployed contract expects 23 API routes")
     if any("assignment" in f"{key} {handler}".lower() for key, handler in routes.items()):
         raise SecurityFailure("A route appears to expose assignments")
 
@@ -112,6 +112,8 @@ def route_probes(group_id: str) -> list[RouteProbe]:
             body = {"items": []}
         elif key == "PUT /groups/{id}/delivery-preferences":
             body = {"preferences": {"method": "HOST", "instructions": "Security probe"}}
+        elif key == "PUT /groups/{id}/gift-progress":
+            body = {"status": "PLANNING"}
         elif key == "PUT /groups/{id}/exclusions":
             body = {"excludedMemberRefs": []}
         elif key == "PUT /groups/{id}/wish":
@@ -271,8 +273,8 @@ class DevSecuritySuite:
         group_id, _invite_code = self._create_group(0, [1, 3, 4])
         routes = route_probes(group_id)
         group_routes = [route for route in routes if route.group_scoped]
-        if len(group_routes) != 20:
-            raise SecurityFailure("The route table no longer has 20 group-scoped routes")
+        if len(group_routes) != 21:
+            raise SecurityFailure("The route table no longer has 21 group-scoped routes")
 
         members_response = _request(
             self.config.api_url, "GET", f"/groups/{group_id}/members", token=self.tokens[0]
@@ -294,7 +296,7 @@ class DevSecuritySuite:
         self._test_foreign_cors()
         self._test_join_throttle(group_id)
         self._test_lambda_logs()
-        print(f"P3-10 dev security suite passed: {self.checks} assertions across 22 routes.")
+        print(f"P3-10 dev security suite passed: {self.checks} assertions across 23 routes.")
 
     def _test_auth_failures(self, routes: list[RouteProbe]) -> None:
         variants: tuple[tuple[str, str | None], ...] = (
