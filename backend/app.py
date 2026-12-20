@@ -41,6 +41,7 @@ ROUTES: dict[str, str] = {
     "GET /groups/{id}/members": "handlers.members:list_members",
     "GET /groups/{id}/me": "handlers.me:get_me",
     "PUT /groups/{id}/wishlist": "handlers.wishlist:put_wishlist",
+    "PUT /groups/{id}/delivery-preferences": "handlers.delivery:put_delivery",
     "PUT /groups/{id}/exclusions": "handlers.exclusions:put_exclusions",
     "PUT /groups/{id}/wish": "handlers.wish:put_wish",
     "GET /groups/{id}/wishes": "handlers.wish:get_wishes",

@@ -57,6 +57,7 @@ def test_route_table_matches_contract_and_is_not_imported_at_load():
         "GET /groups/{id}/members",
         "GET /groups/{id}/me",
         "PUT /groups/{id}/wishlist",
+        "PUT /groups/{id}/delivery-preferences",
         "PUT /groups/{id}/exclusions",
         "PUT /groups/{id}/wish",
         "GET /groups/{id}/wishes",

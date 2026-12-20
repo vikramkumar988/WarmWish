@@ -196,11 +196,12 @@ export function DashboardPage() {
           </div>) : <EmptyState title="No active members yet.">Invite people to join your circle to get the exchange started.</EmptyState>}
         </div>
         <div className="quick-links">
-          <Link to={`/groups/${id}/wishlist`}>My wishlist <ArrowRight size={14} /></Link>
+          <Link to={`/groups/${id}/wishlist`}>My wishlist & delivery <ArrowRight size={14} /></Link>
           <Link to={`/groups/${id}/exclusions`}>Exclusions <ArrowRight size={14} /></Link>
           <Link to={`/groups/${id}/warmth`}>Winter wishes <ArrowRight size={14} /></Link>
           <Link to={`/groups/${id}/kindness`}>Kindness <ArrowRight size={14} /></Link>
         </div>
+        {roster.find(member => member.isOrganizer)?.organizerContact && <p className="callout">Organizer contact · {roster.find(member => member.isOrganizer).organizerContact}</p>}
         {group.isOrganizer ? <><button className="plain-action" disabled title="The organizer cannot leave this group.">Leave this group</button><small className="muted-copy">The organizer cannot leave while hosting this exchange.</small></> : group.status === 'COMPLETED' ? <><button className="plain-action" disabled>Leave this group</button><small className="muted-copy">This exchange is complete.</small></> : <button className="plain-action" onClick={() => { setWithdrawError(''); setModal('withdraw'); }}>Leave this group</button>}
       </Card>
       <aside className="dashboard-side">
@@ -222,9 +223,10 @@ export function DashboardPage() {
           <button className="plain-action" onClick={openSettings} disabled={group.status !== 'OPEN'}>Edit group settings</button>
           <button className="plain-action" onClick={async () => { try { const result = await api.rotateInvite(id); await navigator.clipboard?.writeText(result.inviteToken); setNotice('A fresh invite token was copied.'); } catch (rotateError) { setNotice(rotateError.message); } }} disabled={group.status !== 'OPEN'}>Rotate invite token</button>
           {group.status === 'REVEALING' && <><div className="rescue-list"><h4>Rescue tasks</h4>
+            <small className="muted-copy">If someone withdraws after reveal, arrange a replacement gift for the recipient. Mark the task resolved after the handover.</small>
             {rescue.busy ? <Spinner label="Loading rescue tasks" /> : rescue.error ? <ErrorState message={rescue.error} onRetry={rescue.refresh} /> : rescueTasks.map(task => <div className="rescue-item" key={task.taskId}><span>{task.recipientDisplayName} · {task.status}</span>{task.status === 'OPEN' && <button disabled={taskBusy === task.taskId} onClick={() => resolveTask(task.taskId)}>{taskBusy === task.taskId ? 'Saving…' : 'Resolve'}</button>}</div>)}
             {!rescue.busy && !rescue.error && !rescueTasks.length && <small>No rescue gifts to arrange.</small>}
-          </div><p>Arrange any rescue gift offline; this list never shows gift pairings.</p>
+          </div><p>Once gifts have been handed over and rescue tasks resolved, complete the exchange. This list never shows gift pairings.</p>
             {rescueError && <p className="inline-error" role="alert">{rescueError}</p>}
             <Button variant="quiet" onClick={completeExchange} disabled={completeBusy}>{completeBusy ? 'Completing…' : 'Complete exchange'}</Button>
           </>}
@@ -249,6 +251,65 @@ export function DashboardPage() {
       </div>
     </Modal>}
   </PageFrame>;
+}
+
+const DELIVERY_LABELS = { HOST: 'Organizer handover', MEET: 'Meet in person', COURIER: 'Courier delivery' };
+
+function DeliveryPreferences({ id, initial }) {
+  const [method, setMethod] = useState(initial?.method || '');
+  const [instructions, setInstructions] = useState(initial?.instructions || '');
+  const [consent, setConsent] = useState(Boolean(initial));
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
+  async function save(event) {
+    event.preventDefault();
+    setBusy(true); setMessage(''); setError('');
+    try {
+      await api.putDelivery(id, method ? { method, instructions: instructions.trim() } : null);
+      if (!method) setInstructions('');
+      setMessage(method ? 'Delivery preferences saved for your matched sender.' : 'Delivery sharing has been cleared.');
+    } catch (err) { setError(err.message || 'Could not save delivery preferences.'); }
+    finally { setBusy(false); }
+  }
+  return <Card className="form-card delivery-preferences"><h2>Gift delivery preferences</h2>
+    <p>Choose how you’d like to receive your gift. Nothing is shared until you save.</p>
+    <form className="stack-form" onSubmit={save}>
+      <label className="field"><span>Handover method</span><select value={method} onChange={event => { setMethod(event.target.value); setConsent(false); setMessage(''); }}>
+        <option value="">Do not share a preference</option>
+        {Object.entries(DELIVERY_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+      </select></label>
+      {method && <><label className="field"><span>Optional instructions</span><textarea maxLength={240} value={instructions} onChange={event => { setInstructions(event.target.value); setConsent(false); setMessage(''); }} placeholder="For example, meet at the college reception after class" /></label>
+        <small className="muted-copy">Only include contact or delivery details you’re comfortable sharing with your matched sender. Avoid a home address if a public handover works.</small>
+        <label className="delivery-consent"><input type="checkbox" checked={consent} onChange={event => setConsent(event.target.checked)} required /> I agree to share these details with my matched sender after reveal.</label></>}
+      <Button type="submit" disabled={busy || Boolean(method && !consent)}>{busy ? 'Saving…' : 'Save delivery preferences'}</Button>
+      {error && <p className="inline-error" role="alert">{error}</p>}
+      {message && <p className="success-copy" role="status">{message}</p>}
+    </form>
+  </Card>;
+}
+
+function OrganizerContact({ id, initial }) {
+  const [contact, setContact] = useState(initial || '');
+  const [consent, setConsent] = useState(Boolean(initial));
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
+  async function save(event) {
+    event.preventDefault(); setBusy(true); setError(''); setMessage('');
+    try { await api.putOrganizerContact(id, contact.trim() || null); setMessage(contact.trim() ? 'Organizer contact shared with group members.' : 'Organizer contact removed.'); }
+    catch (err) { setError(err.message || 'Could not save organizer contact.'); }
+    finally { setBusy(false); }
+  }
+  return <Card className="form-card delivery-preferences"><h2>Organizer contact</h2>
+    <p>Share a contact method so members can arrange gift handovers with you.</p>
+    <form className="stack-form" onSubmit={save}>
+      <Input id="organizerContact" label="Contact method (optional)" maxLength={160} value={contact} onChange={event => { setContact(event.target.value); setConsent(false); setMessage(''); }} placeholder="Email or phone number" />
+      {contact.trim() && <label className="delivery-consent"><input type="checkbox" checked={consent} onChange={event => setConsent(event.target.checked)} required /> I agree to share this contact with active members of this group.</label>}
+      <Button type="submit" disabled={busy || Boolean(contact.trim() && !consent)}>{busy ? 'Saving…' : 'Save organizer contact'}</Button>
+      {error && <p className="inline-error" role="alert">{error}</p>}{message && <p className="success-copy" role="status">{message}</p>}
+    </form>
+  </Card>;
 }
 
 export function WishlistPage() {
@@ -283,6 +344,8 @@ export function WishlistPage() {
       {saveError && <p role="alert" className="inline-error">{saveError}</p>}
       {notice && <p role="status" className="success-copy">{notice}</p>}
     </Card>
+    <DeliveryPreferences key={id} id={id} initial={me.data?.deliveryPreferences} />
+    {me.data?.isOrganizer && <OrganizerContact key={`host-${id}`} id={id} initial={me.data.organizerContact} />}
   </PageFrame>;
 }
 
@@ -320,6 +383,24 @@ export function ExclusionsPage() {
   </PageFrame>;
 }
 
+function HostHandover({ id, handover }) {
+  const members = useAsync(() => api.listMembers(id), [id]);
+  const host = members.data?.members?.find(member => member.isOrganizer);
+  return <><p>{host ? `Organizer: ${host.displayName}. ` : ''}{handover ? 'Arrange a private handover with your organizer.' : 'The organizer can help coordinate delivery.'}</p>
+    {host?.organizerContact ? <p className="delivery-instructions">Organizer contact · {host.organizerContact}</p> : <p>The organizer can share a contact method in My wishlist & delivery.</p>}
+  </>;
+}
+
+function RevealDelivery({ id, preferences }) {
+  const method = preferences?.method;
+  return <section className="reveal-delivery" aria-labelledby="delivery-title"><h3 id="delivery-title">Gift delivery</h3>
+    {method && <p><strong>{DELIVERY_LABELS[method] || 'Delivery preference'}</strong></p>}
+    <HostHandover id={id} handover={method === 'HOST' || !method} />
+    {preferences?.instructions && <p className="delivery-instructions">{preferences.instructions}</p>}
+    {!method && <p>Your recipient hasn’t shared delivery instructions yet.</p>}
+  </section>;
+}
+
 export function RevealPage() {
   const { id } = useParams();
   const [result, setResult] = useState(null);
@@ -346,13 +427,24 @@ export function RevealPage() {
   return <PageFrame title={result ? 'A little surprise, just for you.' : 'Your gift is waiting.'} subtitle={result ? 'Keep this secret close.' : 'When you’re ready, tap the gift to reveal your match.'}>
     <Card className="reveal-card">
       {!result ? <><GiftBox onOpen={open} opened={boxOpened} />{busy && <Spinner label="Unwrapping your surprise" />}</>
-        : result.recipientWithdrawn ? <div className="recipient-card"><Heart size={34} /><h2>Plans changed, kindness stays.</h2><p>Your match stepped away. The host will make sure nobody is left out.</p></div>
+        : result.recipientWithdrawn ? <div className="recipient-card"><Heart size={34} /><h2>Plans changed, kindness stays.</h2><p>Your match stepped away. Check with the host before buying a gift. The host can review any rescue tasks in the group dashboard.</p></div>
           : <div className="recipient-card"><div className="recipient-label">You’re gifting to</div><h2>{result.recipient.displayName}</h2>
             <p className="recipient-budget">Gift budget · ₹{result.budgetMin} – ₹{result.budgetMax}</p>
             <div className="recipient-wishlist"><h3>A few things they’d love</h3>
               {result.recipient.wishlist?.length ? <ul>{result.recipient.wishlist.map((item, index) => <li key={index}>{item}</li>)}</ul> : <p>No wishlist shared. A thoughtful surprise is perfect.</p>}
               {result.recipient.winterWishText && <p className="callout">Their winter wish: “{result.recipient.winterWishText}”</p>}
             </div>
+            <RevealDelivery id={id} preferences={result.recipient.deliveryPreferences} />
+            <section className="gift-next-steps" aria-labelledby="gift-next-steps-title">
+              <h3 id="gift-next-steps-title">What happens next</h3>
+              <ol>
+                <li><strong>Check the wishlist and budget.</strong> Use the ideas above to choose a thoughtful gift.</li>
+                <li><strong>Buy the gift.</strong> Purchase it yourself from a shop or online within the group budget.</li>
+                <li><strong>Arrange the handover.</strong> Coordinate privately or ask the host to collect the gift. Avoid posting personal addresses in the group.</li>
+                <li><strong>Give the gift.</strong> Hand it over on exchange day.</li>
+                <li><strong>Complete the exchange.</strong> The host can mark the group complete from its dashboard after handover.</li>
+              </ol>
+            </section>
           </div>}
       {error && <p className="inline-error" role="alert">{error}</p>}
       {result && <Button as={Link} to={`/groups/${id}`}>Back to your group <ArrowRight size={15} /></Button>}

@@ -144,6 +144,7 @@ def list_members(ctx: RequestContext) -> dict[str, Any]:
             "isMe": m["userSub"] == caller_sub,
             "hasWishlist": bool(m.get("wishlist")),
             "hasExclusions": bool(m.get("exclusions")),
+            **({"organizerContact": m["organizerContact"]} if m["userSub"] == owner_sub and isinstance(m.get("organizerContact"), str) else {}),
         }
         for m in active_members
     ]

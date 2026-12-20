@@ -328,6 +328,12 @@ Resources:
             ApiId: !Ref WarmWishHttpApi
             Path: /groups/{id}/wishlist
             Method: PUT
+        PutDeliveryPreferences:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref WarmWishHttpApi
+            Path: /groups/{id}/delivery-preferences
+            Method: PUT
         PutExclusions:
           Type: HttpApi
           Properties:
