@@ -67,6 +67,21 @@ curl -X POST "$VITE_API_URL/groups/GROUP_ID/join" \
   -d '{"inviteCode":"INVITE_CODE","displayName":"Ravi"}'
 ```
 
+## Gift handover preferences
+
+The proposed `PUT /groups/{id}/delivery-preferences` route lets an active member save
+`{"preferences":{"method":"HOST","instructions":"Meet at reception"}}` or clear it
+with `{"preferences":null}`. Methods are `HOST`, `MEET` and `COURIER`. Instructions are
+optional and limited to 240 characters. The member's own `/me` response includes saved
+preferences. Only their matched giver's explicit `/reveal` response includes them.
+Withdrawn recipients' preferences are never returned.
+
+The organizer may separately send `{"organizerContact":"host@example.com"}` to the
+same route, or `{"organizerContact":null}` to remove it. The contact is shared with
+active group members in `/members` only when the organizer chooses to share it.
+No contact information is collected automatically. These additive API changes require
+the repository's contract-change review before merging and a SAM deployment after merging.
+
 ## Errors and privacy
 
 Common errors include `VALIDATION_ERROR` (400), `NOT_FOUND` (404; also used to hide unauthorized group membership), `FORBIDDEN` (403), `GROUP_NOT_OPEN` / `INVALID_GROUP_STATE` / `DRAW_CONFLICT` (409), `NOT_ENOUGH_PARTICIPANTS` (422), and `NO_VALID_MATCHING` (422). See the full error table in `INTERFACES.md`.

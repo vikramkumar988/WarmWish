@@ -96,6 +96,7 @@ export async function listMembers(groupId) {
     isMe: member.memberRef === currentUser.memberRef,
     hasWishlist: member.wishlist.length > 0,
     hasExclusions: member.exclusions.length > 0,
+    ...(member.isOrganizer && member.organizerContact ? { organizerContact: member.organizerContact } : {}),
   }));
   return delay({ members });
 }
@@ -107,6 +108,8 @@ export async function getMe(groupId) {
 export async function updateSettings(groupId, body) { const group = requireGroup(groupId); if (!isOrganizer(groupId)) throw new ApiError(403, 'FORBIDDEN', 'Only the organizer can change group settings.'); Object.assign(group, body); return delay({ group: { ...group, isOrganizer: true } }); }
 export async function rotateInvite(groupId) { requireGroup(groupId); if (!isOrganizer(groupId)) throw new ApiError(403, 'FORBIDDEN', 'Only the organizer can update invites.'); return delay({ inviteToken: `${groupId}.MOCKGIFT42` }); }
 export async function putWishlist(groupId, items) { const me = ownMember(groupId); if (!me) throw new ApiError(404, 'NOT_FOUND', 'This group could not be found.'); me.wishlist = [...items]; return delay({ wishlist: [...items] }); }
+export async function putDelivery(groupId, preferences) { requireGroup(groupId); const me = ownMember(groupId); me.deliveryPreferences = preferences && { ...preferences }; return delay({ deliveryPreferences: me.deliveryPreferences }); }
+export async function putOrganizerContact(groupId, contact) { requireGroup(groupId); if (!isOrganizer(groupId)) throw new ApiError(403, 'FORBIDDEN', 'Only the organizer can share a contact.'); ownMember(groupId).organizerContact = contact; return delay({ organizerContact: contact }); }
 export async function putExclusions(groupId, excludedMemberRefs) { const me = ownMember(groupId); if (!me) throw new ApiError(404, 'NOT_FOUND', 'This group could not be found.'); me.exclusions = [...excludedMemberRefs]; return delay({ exclusions: [...me.exclusions] }); }
 export async function putWish(groupId, body) {
   const me = ownMember(groupId); if (!me) throw new ApiError(404, 'NOT_FOUND', 'This group could not be found.');
@@ -141,7 +144,7 @@ export async function reveal(groupId) {
   if (!recipientRef) throw new ApiError(404, 'NOT_FOUND', 'Your match could not be found.');
   group.status = 'REVEALING'; group.revealStartedAt ||= now();
   const member = members.find(item => item.memberRef === recipientRef);
-  return delay({ drawVersion: group.drawVersion, recipientWithdrawn: !member, recipient: member ? { displayName: member.displayName, wishlist: member.wishlist ?? [], winterWishText: member.winterWish?.text ?? null } : null, budgetMin: group.budgetMin, budgetMax: group.budgetMax });
+  return delay({ drawVersion: group.drawVersion, recipientWithdrawn: !member, recipient: member ? { displayName: member.displayName, wishlist: member.wishlist ?? [], winterWishText: member.winterWish?.text ?? null, ...(member.deliveryPreferences ? { deliveryPreferences: member.deliveryPreferences } : {}) } : null, budgetMin: group.budgetMin, budgetMax: group.budgetMax });
 }
 export async function withdraw(groupId) {
   const group = requireGroup(groupId);

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from handlers.delivery import public_preferences
 from services import assignments_store, database
 from services.authorization import load_group_access
 from services.constants import (
@@ -117,6 +118,7 @@ def handle_reveal(ctx: RequestContext) -> dict[str, Any]:
     if not isinstance(display_name, str):
         raise ApiError(500, "INTERNAL_ERROR", "Reveal data is unavailable")
 
+    preferences = None if recipient_withdrawn else public_preferences(recipient.get("deliveryPreferences"))
     return ok(
         {
             "drawVersion": assignment["drawVersion"],
@@ -125,6 +127,7 @@ def handle_reveal(ctx: RequestContext) -> dict[str, Any]:
                 "displayName": display_name,
                 "wishlist": wishlist,
                 "winterWishText": winter_wish_text,
+                **({"deliveryPreferences": preferences} if preferences is not None else {}),
             },
             "budgetMin": int(group["budgetMin"]),
             "budgetMax": int(group["budgetMax"]),

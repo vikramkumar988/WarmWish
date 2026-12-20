@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from handlers.delivery import public_preferences
 from services import refs
 from services.authorization import load_group_access
 from services.context import RequestContext
@@ -37,5 +38,7 @@ def get_me(ctx: RequestContext) -> dict[str, Any]:
             "wishlist": list(member.get("wishlist") or []),
             "exclusions": exclusion_refs,
             "winterWish": _format_winter_wish(member.get("winterWish")),
+            **({"deliveryPreferences": public_preferences(member.get("deliveryPreferences"))} if "deliveryPreferences" in member else {}),
+            **({"organizerContact": member.get("organizerContact")} if access.is_organizer and "organizerContact" in member else {}),
         }
     )
