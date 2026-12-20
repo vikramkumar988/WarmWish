@@ -128,7 +128,7 @@ The 21 routes, authorization behavior, examples, and common errors are in [`docs
 
 ## Team contributions
 
-Work was divided across four lanes: Part 1 (React frontend), Part 2 (core API and group handlers), Part 3 (AWS infrastructure, CI, security, release), and Part 4 (matching, draw/reveal/withdraw lifecycle, and QA). The task index and individual notes record ownership and evidence: [`task.md`](task.md) and [`docs/notes/`](docs/notes/).
+Work was divided across four lanes: Part 1 (React frontend), Part 2 (core API and group handlers), Part 3 (AWS infrastructure, CI, security, release), and Part 4 (matching, draw/reveal/withdraw lifecycle, and QA).
 
 ## AI tools used
 
