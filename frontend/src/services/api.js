@@ -70,6 +70,7 @@ export const updateSettings = (id, body) => apiCall('updateSettings', `/groups/$
 export const rotateInvite = id => apiCall('rotateInvite', `/groups/${encoded(id)}/invite`, 'POST', {}, [id]);
 export const putWishlist = (id, items) => apiCall('putWishlist', `/groups/${encoded(id)}/wishlist`, 'PUT', { items }, [id, items]);
 export const putDelivery = (id, preferences) => apiCall('putDelivery', `/groups/${encoded(id)}/delivery-preferences`, 'PUT', { preferences }, [id, preferences]);
+export const putGiftProgress = (id, body) => apiCall('putGiftProgress', `/groups/${encoded(id)}/gift-progress`, 'PUT', body, [id, body]);
 export const putOrganizerContact = (id, contact) => apiCall('putOrganizerContact', `/groups/${encoded(id)}/delivery-preferences`, 'PUT', { organizerContact: contact }, [id, contact]);
 export const putExclusions = (id, excludedMemberRefs) => apiCall('putExclusions', `/groups/${encoded(id)}/exclusions`, 'PUT', { excludedMemberRefs }, [id, excludedMemberRefs]);
 export const putWish = (id, body) => apiCall('putWish', `/groups/${encoded(id)}/wish`, 'PUT', body, [id, body]);

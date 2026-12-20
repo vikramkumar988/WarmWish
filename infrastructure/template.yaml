@@ -334,6 +334,12 @@ Resources:
             ApiId: !Ref WarmWishHttpApi
             Path: /groups/{id}/delivery-preferences
             Method: PUT
+        PutGiftProgress:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref WarmWishHttpApi
+            Path: /groups/{id}/gift-progress
+            Method: PUT
         PutExclusions:
           Type: HttpApi
           Properties:

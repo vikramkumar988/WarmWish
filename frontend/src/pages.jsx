@@ -71,7 +71,7 @@ function useAsync(load, deps) { const [data,setData]=useState(null); const [erro
 
 export function GroupsPage() { const {data,error,busy,refresh}=useAsync(()=>api.listGroups(),[]); const location=useLocation(); return <PageFrame title="Your groups" subtitle="Your winter celebrations, all in one place.">{location.state?.notice&&<p className="success-copy" role="status">{location.state.notice}</p>}<div className="toolbar"><span>{data?.groups?.length ?? 0} circles</span><div><Button as={Link} to="/join" variant="quiet">Join with invite</Button><Button as={Link} to="/groups/new"><Plus size={16}/> Create group</Button></div></div>{busy?<Spinner/>:error?<ErrorState message={error} onRetry={refresh}/>:!data?.groups?.length?<EmptyState title="Your first winter circle starts here.">Create a group and invite your favourite people to join.</EmptyState>:<div className="group-grid">{data.groups.map(group=><Link to={`/groups/${group.groupId}`} className="group-card card" key={group.groupId}><div className="group-card-top"><span className="mini-gift"><Gift/></span><StatusBadge status={group.status}/></div><h2>{group.groupName}</h2><p>{group.isOrganizer?'You’re hosting this exchange':'You’re part of this exchange'}</p><span className="card-arrow">Open circle <ArrowRight size={15}/></span></Link>)}</div>}</PageFrame>; }
 
-export function CreateGroupPage() { const nav=useNavigate(); const [form,setForm]=useState({groupName:'',budgetMin:'300',budgetMax:'700',displayName:''}); const [result,setResult]=useState(null); const [error,setError]=useState(''); const [busy,setBusy]=useState(false); const change=e=>setForm({...form,[e.target.name]:e.target.value}); async function submit(e){e.preventDefault();setBusy(true);setError('');try{setResult(await api.createGroup({...form,budgetMin:Number(form.budgetMin),budgetMax:Number(form.budgetMax)}));}catch(err){setError(err.message);}finally{setBusy(false);}} const copy=async value=>navigator.clipboard?.writeText(value); if(result)return <PageFrame title="Your circle is ready." subtitle="Save this invite now. It is shown only once."><Card className="form-card invite-card"><span className="mini-gift"><Gift/></span><h2>{result.group.groupName}</h2><label className="field"><span>Invite token</span><div className="copy-field"><input readOnly value={result.inviteToken}/><button onClick={()=>copy(result.inviteToken)} aria-label="Copy invite token"><Copy size={17}/></button></div></label><p className="callout">Keep this somewhere safe. You won't see it again, but you can rotate it later.</p><Button onClick={()=>nav(`/groups/${result.group.groupId}`)}>Open your group <ArrowRight size={16}/></Button></Card></PageFrame>; return <PageFrame title="Start a winter circle." subtitle="A thoughtful exchange starts with a few simple details."><Card className="form-card"><form onSubmit={submit} className="stack-form"><Input id="groupName" label="Group name" name="groupName" required minLength={3} maxLength={60} placeholder="The cosy crew" value={form.groupName} onChange={change}/><Input id="displayName" label="Your name in the group" name="displayName" required maxLength={40} value={form.displayName} onChange={change}/><div className="two-fields"><Input id="budgetMin" label="Minimum budget (₹)" name="budgetMin" type="number" min="0" max="100000" required value={form.budgetMin} onChange={change}/><Input id="budgetMax" label="Maximum budget (₹)" name="budgetMax" type="number" min="0" max="100000" required value={form.budgetMax} onChange={change}/></div>{error&&<p className="inline-error" role="alert">{error}</p>}<Button type="submit" disabled={busy}>{busy?'Creating…':'Create group'} <ArrowRight size={16}/></Button></form></Card></PageFrame>; }
+export function CreateGroupPage() { const nav=useNavigate(); const [form,setForm]=useState({groupName:'',budgetMin:'300',budgetMax:'700',displayName:'',exchangeDate:''}); const [result,setResult]=useState(null); const [error,setError]=useState(''); const [busy,setBusy]=useState(false); const change=e=>setForm({...form,[e.target.name]:e.target.value}); async function submit(e){e.preventDefault();setBusy(true);setError('');try{setResult(await api.createGroup({...form,budgetMin:Number(form.budgetMin),budgetMax:Number(form.budgetMax),exchangeDate:form.exchangeDate||null}));}catch(err){setError(err.message);}finally{setBusy(false);}} const copy=async value=>navigator.clipboard?.writeText(value); if(result)return <PageFrame title="Your circle is ready." subtitle="Save this invite now. It is shown only once."><Card className="form-card invite-card"><span className="mini-gift"><Gift/></span><h2>{result.group.groupName}</h2><label className="field"><span>Invite token</span><div className="copy-field"><input readOnly value={result.inviteToken}/><button onClick={()=>copy(result.inviteToken)} aria-label="Copy invite token"><Copy size={17}/></button></div></label><p className="callout">Keep this somewhere safe. You won't see it again, but you can rotate it later.</p><Button onClick={()=>nav(`/groups/${result.group.groupId}`)}>Open your group <ArrowRight size={16}/></Button></Card></PageFrame>; return <PageFrame title="Start a winter circle." subtitle="A thoughtful exchange starts with a few simple details."><Card className="form-card"><form onSubmit={submit} className="stack-form"><Input id="groupName" label="Group name" name="groupName" required minLength={3} maxLength={60} placeholder="The cosy crew" value={form.groupName} onChange={change}/><Input id="displayName" label="Your name in the group" name="displayName" required maxLength={40} value={form.displayName} onChange={change}/><div className="two-fields"><Input id="budgetMin" label="Minimum budget (₹)" name="budgetMin" type="number" min="0" max="100000" required value={form.budgetMin} onChange={change}/><Input id="budgetMax" label="Maximum budget (₹)" name="budgetMax" type="number" min="0" max="100000" required value={form.budgetMax} onChange={change}/></div><Input id="exchangeDate" label="Exchange date (optional)" name="exchangeDate" type="date" value={form.exchangeDate} onChange={change}/>{error&&<p className="inline-error" role="alert">{error}</p>}<Button type="submit" disabled={busy}>{busy?'Creating…':'Create group'} <ArrowRight size={16}/></Button></form></Card></PageFrame>; }
 
 export function JoinPage() { const [params]=useSearchParams(); const [token,setToken]=useState(params.get('token')||''); const [displayName,setName]=useState(''); const [error,setError]=useState(''); const [busy,setBusy]=useState(false); const nav=useNavigate(); async function submit(e){e.preventDefault();setBusy(true);setError('');try{const result=await api.joinGroup(token,displayName);nav(`/groups/${result.group.groupId}`);}catch(e){const map={INVALID_INVITE:'That invite link is invalid or expired.',GROUP_NOT_OPEN:'This group is no longer accepting members.',ALREADY_MEMBER:'You already joined this group.',GROUP_FULL:'This group is full.'};setError(map[e.code]||e.message);}finally{setBusy(false);}} return <PageFrame title="You’re invited." subtitle="Add your name and step into the circle."><Card className="form-card"><form onSubmit={submit} className="stack-form"><Input id="inviteToken" label="Invite token" required value={token} onChange={e=>setToken(e.target.value)} placeholder="groupId.inviteCode"/><Input id="joinName" label="Your name in the group" required maxLength={40} value={displayName} onChange={e=>setName(e.target.value)}/>{error&&<p className="inline-error" role="alert">{error}</p>}<Button type="submit" disabled={busy}>{busy?'Joining…':'Join the group'} <ArrowRight size={16}/></Button></form></Card></PageFrame>; }
 
@@ -99,7 +99,7 @@ export function DashboardPage() {
   const [completeBusy, setCompleteBusy] = useState(false);
 
   function openSettings() {
-    setSettings({ groupName: group.groupName, budgetMin: String(group.budgetMin), budgetMax: String(group.budgetMax) });
+    setSettings({ groupName: group.groupName, budgetMin: String(group.budgetMin), budgetMax: String(group.budgetMax), exchangeDate: group.exchangeDate || '' });
     setSettingsError('');
     setModal('settings');
   }
@@ -115,7 +115,7 @@ export function DashboardPage() {
     setSettingsBusy(true);
     setSettingsError('');
     try {
-      await api.updateSettings(id, { groupName: settings.groupName.trim(), budgetMin, budgetMax });
+      await api.updateSettings(id, { groupName: settings.groupName.trim(), budgetMin, budgetMax, exchangeDate: settings.exchangeDate || null });
       setModal('');
       await refresh();
       setNotice('Group settings saved.');
@@ -186,6 +186,8 @@ export function DashboardPage() {
         <div className="group-card-top"><div><span className="eyebrow">Gift exchange</span><h2>Let the good things begin.</h2></div><StatusBadge status={group.status} /></div>
         <Stepper status={group.status} />
         <div className="budget-line"><span>Gift budget</span><b>₹{group.budgetMin} – ₹{group.budgetMax}</b></div>
+        {group.exchangeDate && <p className="callout">Exchange date · {group.exchangeDate}</p>}
+        {['REVEALING', 'COMPLETED'].includes(group.status) && <GiftReceipt id={id} readOnly={group.status === 'COMPLETED'} />}
         <div className="member-list"><h3>Your circle <span>{roster.length}</span></h3>
           {roster.length ? roster.map(member => <div className="member-row" key={member.memberRef}>
             <span className="avatar">{member.displayName?.slice(0, 1)?.toUpperCase()}</span>
@@ -240,6 +242,7 @@ export function DashboardPage() {
         <Input id="editBudgetMin" label="Minimum budget (₹)" type="number" min="0" max="100000" step="1" required value={settings?.budgetMin ?? ''} onChange={event => setSettings({ ...settings, budgetMin: event.target.value })} />
         <Input id="editBudgetMax" label="Maximum budget (₹)" type="number" min="0" max="100000" step="1" required value={settings?.budgetMax ?? ''} onChange={event => setSettings({ ...settings, budgetMax: event.target.value })} />
       </div>
+      <Input id="editExchangeDate" label="Exchange date (optional)" type="date" value={settings?.exchangeDate || ''} onChange={event => setSettings({ ...settings, exchangeDate: event.target.value })} />
       {settingsError && <p className="inline-error" role="alert">{settingsError}</p>}
       <Button type="submit" disabled={settingsBusy}>{settingsBusy ? 'Saving…' : 'Save settings'}</Button>
     </form></Modal>}
@@ -383,6 +386,50 @@ export function ExclusionsPage() {
   </PageFrame>;
 }
 
+function GiftReceipt({ id, readOnly }) {
+  const { data, error, busy, refresh, setData } = useAsync(() => api.getMe(id), [id]);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState('');
+  async function confirm(received) {
+    setSaving(true); setSaveError('');
+    try { await api.putGiftProgress(id, { received }); setData({ ...data, giftReceived: received }); }
+    catch (err) { setSaveError(err.message || 'Could not update your receipt.'); }
+    finally { setSaving(false); }
+  }
+  return <section className="gift-tracking"><h3>My gift receipt</h3>
+    {busy ? <Spinner /> : error ? <ErrorState message={error} onRetry={refresh} /> : <>
+      <p>{data?.giftReceived ? 'You confirmed your gift was received.' : 'Confirm when you receive your gift. Your sender can see the confirmation after reveal.'}</p>
+      {!readOnly && <Button variant="quiet" disabled={saving} onClick={() => confirm(!data?.giftReceived)}>{saving ? 'Saving…' : data?.giftReceived ? 'Undo confirmation' : 'Confirm gift received'}</Button>}
+    </>}
+    {saveError && <p className="inline-error" role="alert">{saveError}</p>}
+  </section>;
+}
+
+function GiftProgress({ id, recipientConfirmed, onRefresh }) {
+  const { data, error, busy, refresh, setData } = useAsync(async () => ({ me: await api.getMe(id), group: await api.getGroup(id) }), [id]);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState('');
+  const current = data?.me?.giftProgress || 'PLANNING';
+  async function update(status) {
+    setSaving(true); setSaveError('');
+    try { await api.putGiftProgress(id, { status }); setData({ ...data, me: { ...data.me, giftProgress: status } }); }
+    catch (err) { setSaveError(err.message || 'Could not update gift progress.'); }
+    finally { setSaving(false); }
+  }
+  return <section className="gift-tracking"><h3>My gift progress</h3>
+    {busy ? <Spinner /> : error ? <ErrorState message={error} onRetry={refresh} /> : <>
+      <p>Current step · {current === 'PLANNING' ? 'Planning' : current === 'PURCHASED' ? 'Purchased' : 'Delivered'}</p>
+      {data?.group?.status === 'REVEALING' && <div className="inline-actions">
+        {[['PLANNING', 'Planning'], ['PURCHASED', 'Mark purchased'], ['DELIVERED', 'Mark delivered']].map(([status, label]) =>
+          <Button key={status} variant="quiet" disabled={saving || current === status} onClick={() => update(status)}>{label}</Button>)}
+      </div>}
+      <p>{recipientConfirmed ? 'Your recipient confirmed receipt.' : 'Your recipient has not confirmed receipt yet.'}</p>
+      <Button variant="quiet" disabled={saving} onClick={async () => { setSaveError(''); try { await onRefresh(); } catch (err) { setSaveError(err.message || 'Could not refresh receipt.'); } }}>Refresh receipt status</Button>
+    </>}
+    {saveError && <p className="inline-error" role="alert">{saveError}</p>}
+  </section>;
+}
+
 function HostHandover({ id, handover }) {
   const members = useAsync(() => api.listMembers(id), [id]);
   const host = members.data?.members?.find(member => member.isOrganizer);
@@ -430,11 +477,13 @@ export function RevealPage() {
         : result.recipientWithdrawn ? <div className="recipient-card"><Heart size={34} /><h2>Plans changed, kindness stays.</h2><p>Your match stepped away. Check with the host before buying a gift. The host can review any rescue tasks in the group dashboard.</p></div>
           : <div className="recipient-card"><div className="recipient-label">You’re gifting to</div><h2>{result.recipient.displayName}</h2>
             <p className="recipient-budget">Gift budget · ₹{result.budgetMin} – ₹{result.budgetMax}</p>
+            {result.exchangeDate && <p className="recipient-budget">Exchange date · {result.exchangeDate}</p>}
             <div className="recipient-wishlist"><h3>A few things they’d love</h3>
               {result.recipient.wishlist?.length ? <ul>{result.recipient.wishlist.map((item, index) => <li key={index}>{item}</li>)}</ul> : <p>No wishlist shared. A thoughtful surprise is perfect.</p>}
               {result.recipient.winterWishText && <p className="callout">Their winter wish: “{result.recipient.winterWishText}”</p>}
             </div>
             <RevealDelivery id={id} preferences={result.recipient.deliveryPreferences} />
+            <GiftProgress id={id} recipientConfirmed={Boolean(result.recipient.giftReceived)} onRefresh={async () => setResult(await api.reveal(id))} />
             <section className="gift-next-steps" aria-labelledby="gift-next-steps-title">
               <h3 id="gift-next-steps-title">What happens next</h3>
               <ol>

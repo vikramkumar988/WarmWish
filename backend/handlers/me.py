@@ -40,5 +40,7 @@ def get_me(ctx: RequestContext) -> dict[str, Any]:
             "winterWish": _format_winter_wish(member.get("winterWish")),
             **({"deliveryPreferences": public_preferences(member.get("deliveryPreferences"))} if "deliveryPreferences" in member else {}),
             **({"organizerContact": member.get("organizerContact")} if access.is_organizer and "organizerContact" in member else {}),
+            **({"giftProgress": member["giftProgress"]} if "giftProgress" in member else {}),
+            **({"giftReceived": member["giftReceived"]} if "giftReceived" in member else {}),
         }
     )

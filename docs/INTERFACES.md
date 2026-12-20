@@ -73,6 +73,7 @@ Legend: **P2** = Part 2 implements · **P4** = Part 4 implements · **O** = orga
 | 20 | `POST /groups/{id}/rescue-tasks/{taskId}/resolve` **O** | P4 | any | Mark handled (idempotent) |
 | 21 | `POST /groups/{id}/complete` **O** | P4 | REVEALING | Finish exchange |
 | 22 | `PUT /groups/{id}/delivery-preferences` | P2 | any | Save or clear opt-in delivery preferences or organizer contact |
+| 23 | `PUT /groups/{id}/gift-progress` | P2 | REVEALING | Update caller's gift progress or receipt |
 
 There is **no** route that lists assignments. Adding one is forbidden (test-enforced by Part 4/Part 3).
 
@@ -95,7 +96,7 @@ There is **no** route that lists assignments. Adding one is forbidden (test-enfo
 ```
 `openRescueTasks` is present only for the organizer. Never returned: `inviteCodeHash`, `inputVersion`, `integrityReport`, `rescueTasks`, `ownerSub`.
 
-**`POST /groups`** body `{ "groupName", "budgetMin", "budgetMax", "displayName" }` → **201**
+**`POST /groups`** body `{ "groupName", "budgetMin", "budgetMax", "displayName", "exchangeDate"? }` → **201**
 `{ "data": { "group": <Group>, "inviteToken": "9f3a1c2b7d4e8a10.K7M2Q9XW4B" } }` — token shown **once** (D-01). Creates the Groups item and the organizer's Members item in one transaction.
 
 **`GET /groups`** → `{ "data": { "groups": [ { "groupId", "groupName", "status", "isOrganizer" } ] } }` (ACTIVE memberships only, via GSI1).
@@ -103,7 +104,7 @@ There is **no** route that lists assignments. Adding one is forbidden (test-enfo
 **`POST /groups/{id}/join`** body `{ "inviteCode": "K7M2Q9XW4B", "displayName": "Asha" }` → `{ "data": { "group": <Group> } }`.
 Frontend splits the invite token at its single `.`: left = path `{id}`, right = `inviteCode`. Failure of any kind before the code is verified ⇒ `INVALID_INVITE`. After a valid code: `GROUP_NOT_OPEN`, `ALREADY_MEMBER`, `GROUP_FULL`. Write is a transaction: Put member (`attribute_not_exists`) + Update group (`status = OPEN`, `inputVersion + 1`) (D-02).
 
-**`PUT /groups/{id}/settings`** **O**, body any of `groupName`, `budgetMin`, `budgetMax` → `{ "data": { "group": <Group> } }`.
+**`PUT /groups/{id}/settings`** **O**, body any of `groupName`, `budgetMin`, `budgetMax`, `exchangeDate` → `{ "data": { "group": <Group> } }`. Optional `exchangeDate` is a valid `YYYY-MM-DD` date or `null` to clear it. Group and reveal responses include it when set.
 
 **`POST /groups/{id}/invite`** **O** → `{ "data": { "inviteToken": "…" } }` (old token invalid immediately, D-45).
 
@@ -131,6 +132,8 @@ Frontend splits the invite token at its single `.`: left = path `{id}`, right = 
 **`PUT /groups/{id}/delivery-preferences`** accepts `{ "preferences": { "method": "HOST", "instructions": "Meet at reception" } }` or `{ "preferences": null }` to clear. Methods are `HOST`, `MEET`, `COURIER`; instructions are optional, at most 240 characters. Returns `{ "deliveryPreferences": <preferences> | null }`. The caller's `/me` includes this field once saved. Only the matched giver's explicit `/reveal` may return the recipient's saved preferences.
 
 The organizer may instead send `{ "organizerContact": "..." }` (1–160 characters) or `{ "organizerContact": null }` to clear. Returns `{ "organizerContact": "..." | null }`. Only the organizer may write it. When shared, active members see it on the organizer's `/members` entry. It is never populated from Cognito automatically.
+
+**`PUT /groups/{id}/gift-progress`** accepts exactly `{ "status": "PLANNING" | "PURCHASED" | "DELIVERED" }` or `{ "received": true | false }` during `REVEALING`. The response contains `giftProgress` or `giftReceived` respectively. Both are self-reported and returned only to the caller via `/me`. A matched giver's explicit reveal includes `recipient.giftReceived: true` when confirmed. No sender identity is shared with the recipient, and progress is not listed to the organizer.
 
 **`PUT /groups/{id}/exclusions`** body `{ "excludedMemberRefs": ["<memberRef>"] }` → `{ "data": { "exclusions": ["<memberRef>"] } }`
 Directed (D-52). Refs must be ACTIVE members other than self, unique, ≤ 10. Transaction: Update my member item + Update group (`status = OPEN`, `inputVersion + 1`).
@@ -217,6 +220,7 @@ Billing on-demand; PITR prod only; no TTL (D-47). Names via env vars (D-09). **N
 
 **Members** — PK `groupId` (S), SK `userSub` (S). Attributes: `displayName`, `wishlist` (L of S), `exclusions` (L of S — **subs** internally), `memberStatus` (`ACTIVE|WITHDRAWN`), `joinedAt`, `winterWish` (M|NULL: `{text, status, createdAt, pledgedBySub?}`), `kindnessCompleted` (L of S), `GSI1PK` = `USER#<sub>`, `GSI1SK` = `GROUP#<groupId>`.
 Optional `deliveryPreferences` (M|NULL: `{method, instructions}`) and `organizerContact` (S|NULL, organizer only) hold explicitly shared handover information.
+Optional `giftProgress` (S) and `giftReceived` (BOOL) record self-reported progress and receipt. Groups may store `exchangeDate` (S|NULL).
 **GSI1** — PK `GSI1PK`, SK `GSI1SK`, projection `INCLUDE` (`groupId`, `memberStatus`).
 
 **Assignments** (confidential) — PK `groupId` (S), SK `giverSub` (S). Attributes: `recipientSub`, `drawVersion`, `createdAt`. Only `services/assignments_store.py` (Part 4) may touch this table.
@@ -298,6 +302,7 @@ HTTP API payload v2. `lambda_handler(event, context)` dispatches on `event["rout
 | `GET /groups/{id}/me` | `handlers.me:get_me` |
 | `PUT /groups/{id}/wishlist` | `handlers.wishlist:put_wishlist` |
 | `PUT /groups/{id}/delivery-preferences` | `handlers.delivery:put_delivery` |
+| `PUT /groups/{id}/gift-progress` | `handlers.gift_progress:put_gift_progress` |
 | `PUT /groups/{id}/exclusions` | `handlers.exclusions:put_exclusions` |
 | `PUT /groups/{id}/wish` | `handlers.wish:put_wish` |
 | `GET /groups/{id}/wishes` | `handlers.wish:get_wishes` |

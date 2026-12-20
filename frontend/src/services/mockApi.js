@@ -42,11 +42,11 @@ export class ApiError extends Error {
   constructor(status, code, message, details) { super(message); this.name = 'ApiError'; this.status = status; this.code = code; this.details = details; }
 }
 
-export async function createGroup({ groupName, budgetMin, budgetMax, displayName }) {
+export async function createGroup({ groupName, budgetMin, budgetMax, displayName, exchangeDate }) {
   const groupId = newId();
   const inviteToken = `${groupId}.MOCKGIFT42`;
   const me = { memberRef: currentUser.memberRef, displayName, isOrganizer: true, wishlist: [], exclusions: [], winterWish: null };
-  const group = { groupId, groupName, budgetMin, budgetMax, status: 'OPEN', drawVersion: 0, revealStartedAt: null, createdAt: now(), isOrganizer: true, memberCount: 1, openRescueTasks: 0 };
+  const group = { groupId, groupName, budgetMin, budgetMax, ...(exchangeDate ? { exchangeDate } : {}), status: 'OPEN', drawVersion: 0, revealStartedAt: null, createdAt: now(), isOrganizer: true, memberCount: 1, openRescueTasks: 0 };
   state.groups.push(group); state.members.set(groupId, [me]);
   state.wishes.set(groupId, []); state.kindness.set(key(groupId), []); state.rescue.set(groupId, []);
   return delay({ group: { ...group }, inviteToken });
@@ -109,6 +109,7 @@ export async function updateSettings(groupId, body) { const group = requireGroup
 export async function rotateInvite(groupId) { requireGroup(groupId); if (!isOrganizer(groupId)) throw new ApiError(403, 'FORBIDDEN', 'Only the organizer can update invites.'); return delay({ inviteToken: `${groupId}.MOCKGIFT42` }); }
 export async function putWishlist(groupId, items) { const me = ownMember(groupId); if (!me) throw new ApiError(404, 'NOT_FOUND', 'This group could not be found.'); me.wishlist = [...items]; return delay({ wishlist: [...items] }); }
 export async function putDelivery(groupId, preferences) { requireGroup(groupId); const me = ownMember(groupId); me.deliveryPreferences = preferences && { ...preferences }; return delay({ deliveryPreferences: me.deliveryPreferences }); }
+export async function putGiftProgress(groupId, body) { const group = requireGroup(groupId); if (group.status !== 'REVEALING') throw new ApiError(409, 'INVALID_GROUP_STATE', 'The exchange is not in progress.'); const me = ownMember(groupId); if ('status' in body) { me.giftProgress = body.status; return delay({ giftProgress: me.giftProgress }); } me.giftReceived = body.received; return delay({ giftReceived: me.giftReceived }); }
 export async function putOrganizerContact(groupId, contact) { requireGroup(groupId); if (!isOrganizer(groupId)) throw new ApiError(403, 'FORBIDDEN', 'Only the organizer can share a contact.'); ownMember(groupId).organizerContact = contact; return delay({ organizerContact: contact }); }
 export async function putExclusions(groupId, excludedMemberRefs) { const me = ownMember(groupId); if (!me) throw new ApiError(404, 'NOT_FOUND', 'This group could not be found.'); me.exclusions = [...excludedMemberRefs]; return delay({ exclusions: [...me.exclusions] }); }
 export async function putWish(groupId, body) {
@@ -144,7 +145,7 @@ export async function reveal(groupId) {
   if (!recipientRef) throw new ApiError(404, 'NOT_FOUND', 'Your match could not be found.');
   group.status = 'REVEALING'; group.revealStartedAt ||= now();
   const member = members.find(item => item.memberRef === recipientRef);
-  return delay({ drawVersion: group.drawVersion, recipientWithdrawn: !member, recipient: member ? { displayName: member.displayName, wishlist: member.wishlist ?? [], winterWishText: member.winterWish?.text ?? null, ...(member.deliveryPreferences ? { deliveryPreferences: member.deliveryPreferences } : {}) } : null, budgetMin: group.budgetMin, budgetMax: group.budgetMax });
+  return delay({ drawVersion: group.drawVersion, recipientWithdrawn: !member, recipient: member ? { displayName: member.displayName, wishlist: member.wishlist ?? [], winterWishText: member.winterWish?.text ?? null, ...(member.deliveryPreferences ? { deliveryPreferences: member.deliveryPreferences } : {}), ...(member.giftReceived ? { giftReceived: true } : {}) } : null, budgetMin: group.budgetMin, budgetMax: group.budgetMax, ...(group.exchangeDate ? { exchangeDate: group.exchangeDate } : {}) });
 }
 export async function withdraw(groupId) {
   const group = requireGroup(groupId);
