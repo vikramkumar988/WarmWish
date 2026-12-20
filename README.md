@@ -132,7 +132,7 @@ Work was divided across four lanes: Part 1 (React frontend), Part 2 (core API an
 
 ## AI tools used
 
-The part notes report these tools as used during implementation: OpenAI Codex, Cursor with Grok 4.7, and Antigravity with Gemini 4 Hydrogen. See each part's notes for task attribution.
+The part notes report these tools as used during implementation: OpenAI Codex, Cursor with Grok 4.7, and Antigravity with Gemini 4 Hydrogen.
 
 ## Demo video
 <https://youtu.be/FFqK-gQMfK8>
