@@ -54,17 +54,12 @@ Amplify hosts the frontend. Cognito authenticates users and API Gateway validate
 
 ## Data model
 
-- **Groups** hold the budget, organizer, invite state, and exchange status.
-- **Members** hold membership, private preferences, gift progress, and kindness tasks.
-- **Assignments** hold private giver-to-recipient matches.
-- **GSI1** supports listing a user's active groups.
+- **Groups:** group name, budget, organizer, lifecycle status, invite hash, draw version, and integrity report.
+- **Members:** membership and display name, private wishlist/exclusions, Winter Warmth wish/pledge, and kindness progress.
+- **Assignments:** one row per giver, readable only through the participant-scoped reveal flow. The organizer has no assignment-list access.
+- **GSI1:** maps a user to their active groups for `GET /groups`.
 
-## Privacy and security
 
-- Private wishlists, exclusions, and assignments are scoped to the appropriate user.
-- Delivery details are shared with the matched sender after reveal when the recipient opts in. Organizer contact is shared with active group members only when saved.
-- The organizer cannot list all assignments. Logs must never contain tokens, invite codes, addresses, or private pairings.
-- Keep AWS credentials and test-user passwords outside the repository. Vite settings are public client configuration.
 
 ## Run locally
 
@@ -116,20 +111,28 @@ sam build --template-file infrastructure/template.yaml
 sam deploy --guided
 ```
 
-Use an authorized AWS profile and the intended stage and region. The project uses `ap-south-1`. Amplify builds the frontend from `main` using [amplify.jsonc](amplify.jsonc) and [amplify.yml](amplify.yml). Keep production and development API configuration separate.
+Choose `Stage=dev` first and the `ap-south-1` region; use an AWS named profile with credentials kept on the operator's machine. For production, use `Stage=prod` and the production Amplify origin. The production web app is connected to the public GitHub repository's `main` branch and deploys on changes merged there. Its repository-root `amplify.jsonc` defines the frontend build and SPA route fallback. See the Part 3 notes for stack-specific values and safe deployment history.
 
-## Repository guide
+## API reference
 
-- [frontend](frontend/) — React and Vite application
-- [backend](backend/) — Python Lambda handlers and tests
-- [infrastructure](infrastructure/) — AWS SAM template
-- [scripts](scripts/) — seed, smoke-test, and security utilities
-- [API overview](docs/api-documentation.md) — routes and request examples
-- [Demo script](docs/demo-script.md) — walkthrough notes
+The 21 routes, authorization behavior, examples, and common errors are in [`docs/api-documentation.md`](docs/api-documentation.md). 
 
-## Team and tools
+## Security and privacy
 
-Team Frostbyte built WarmWish across frontend, backend, AWS infrastructure, matching, and QA. The project used OpenAI Codex, Cursor with Grok 4.7, and Antigravity with Gemini 4 Hydrogen during implementation.
+- Every application API request uses a Cognito ID token; identity is the verified JWT `sub`.
+- Group data requires membership; outsiders receive a not-found response to avoid confirming private group existence.
+- Wishlists and exclusions are private to their owner. Members can reveal only their own recipient.
+- No route lists assignments, including for the organizer. The draw write is transactional and the first reveal freezes it.
+- Logs contain stable request metadata only. Never log request bodies, tokens, invites, wishlists, exclusions, or assignments.
+- Frontend configuration is public; AWS credentials remain outside the repository.
+
+## Team contributions
+
+Work was divided across four lanes: Part 1 (React frontend), Part 2 (core API and group handlers), Part 3 (AWS infrastructure, CI, security, release), and Part 4 (matching, draw/reveal/withdraw lifecycle, and QA). The task index and individual notes record ownership and evidence: [`task.md`](task.md) and [`docs/notes/`](docs/notes/).
+
+## AI tools used
+
+The part notes report these tools as used during implementation: OpenAI Codex, Cursor with Grok 4.7, and Antigravity with Gemini 4 Hydrogen. See each part's notes for task attribution.
 
 ## Demo video
 <https://youtu.be/FFqK-gQMfK8>
