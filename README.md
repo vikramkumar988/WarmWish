@@ -132,6 +132,5 @@ Use an authorized AWS profile and the intended stage and region. The project use
 Team Frostbyte built WarmWish across frontend, backend, AWS infrastructure, matching, and QA. The project used OpenAI Codex, Cursor with Grok 4.7, and Antigravity with Gemini 4 Hydrogen during implementation.
 
 ## Demo video
-
-<!-- Add the YouTube URL here after uploading the demo. -->
+<https://youtu.be/FFqK-gQMfK8>
 YouTube link to be added.
