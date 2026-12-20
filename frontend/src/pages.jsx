@@ -222,9 +222,10 @@ export function DashboardPage() {
           <button className="plain-action" onClick={openSettings} disabled={group.status !== 'OPEN'}>Edit group settings</button>
           <button className="plain-action" onClick={async () => { try { const result = await api.rotateInvite(id); await navigator.clipboard?.writeText(result.inviteToken); setNotice('A fresh invite token was copied.'); } catch (rotateError) { setNotice(rotateError.message); } }} disabled={group.status !== 'OPEN'}>Rotate invite token</button>
           {group.status === 'REVEALING' && <><div className="rescue-list"><h4>Rescue tasks</h4>
+            <small className="muted-copy">If someone withdraws after reveal, arrange a replacement gift for the recipient. Mark the task resolved after the handover.</small>
             {rescue.busy ? <Spinner label="Loading rescue tasks" /> : rescue.error ? <ErrorState message={rescue.error} onRetry={rescue.refresh} /> : rescueTasks.map(task => <div className="rescue-item" key={task.taskId}><span>{task.recipientDisplayName} · {task.status}</span>{task.status === 'OPEN' && <button disabled={taskBusy === task.taskId} onClick={() => resolveTask(task.taskId)}>{taskBusy === task.taskId ? 'Saving…' : 'Resolve'}</button>}</div>)}
             {!rescue.busy && !rescue.error && !rescueTasks.length && <small>No rescue gifts to arrange.</small>}
-          </div><p>Arrange any rescue gift offline; this list never shows gift pairings.</p>
+          </div><p>Once gifts have been handed over and rescue tasks resolved, complete the exchange. This list never shows gift pairings.</p>
             {rescueError && <p className="inline-error" role="alert">{rescueError}</p>}
             <Button variant="quiet" onClick={completeExchange} disabled={completeBusy}>{completeBusy ? 'Completing…' : 'Complete exchange'}</Button>
           </>}
@@ -346,13 +347,23 @@ export function RevealPage() {
   return <PageFrame title={result ? 'A little surprise, just for you.' : 'Your gift is waiting.'} subtitle={result ? 'Keep this secret close.' : 'When you’re ready, tap the gift to reveal your match.'}>
     <Card className="reveal-card">
       {!result ? <><GiftBox onOpen={open} opened={boxOpened} />{busy && <Spinner label="Unwrapping your surprise" />}</>
-        : result.recipientWithdrawn ? <div className="recipient-card"><Heart size={34} /><h2>Plans changed, kindness stays.</h2><p>Your match stepped away. The host will make sure nobody is left out.</p></div>
+        : result.recipientWithdrawn ? <div className="recipient-card"><Heart size={34} /><h2>Plans changed, kindness stays.</h2><p>Your match stepped away. Check with the host before buying a gift. The host can review any rescue tasks in the group dashboard.</p></div>
           : <div className="recipient-card"><div className="recipient-label">You’re gifting to</div><h2>{result.recipient.displayName}</h2>
             <p className="recipient-budget">Gift budget · ₹{result.budgetMin} – ₹{result.budgetMax}</p>
             <div className="recipient-wishlist"><h3>A few things they’d love</h3>
               {result.recipient.wishlist?.length ? <ul>{result.recipient.wishlist.map((item, index) => <li key={index}>{item}</li>)}</ul> : <p>No wishlist shared. A thoughtful surprise is perfect.</p>}
               {result.recipient.winterWishText && <p className="callout">Their winter wish: “{result.recipient.winterWishText}”</p>}
             </div>
+            <section className="gift-next-steps" aria-labelledby="gift-next-steps-title">
+              <h3 id="gift-next-steps-title">What happens next</h3>
+              <ol>
+                <li><strong>Check the wishlist and budget.</strong> Use the ideas above to choose a thoughtful gift.</li>
+                <li><strong>Buy the gift.</strong> Purchase it yourself from a shop or online within the group budget.</li>
+                <li><strong>Arrange the handover.</strong> Coordinate privately or ask the host to collect the gift. Avoid posting personal addresses in the group.</li>
+                <li><strong>Give the gift.</strong> Hand it over on exchange day.</li>
+                <li><strong>Complete the exchange.</strong> The host can mark the group complete from its dashboard after handover.</li>
+              </ol>
+            </section>
           </div>}
       {error && <p className="inline-error" role="alert">{error}</p>}
       {result && <Button as={Link} to={`/groups/${id}`}>Back to your group <ArrowRight size={15} /></Button>}

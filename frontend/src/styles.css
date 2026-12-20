@@ -103,5 +103,10 @@ footer { max-width: 1000px; margin: auto; padding: 22px 20px; display: flex; jus
 .rescue-item button:disabled { opacity:.55;cursor:wait; }
 .kindness-progress { margin:0 0 16px;color:#8d786b;font-size:12px; }
 .warmth-feedback { max-width:580px;margin-top:14px; }
+.gift-next-steps { margin-top:24px;padding-top:20px;border-top:1px solid #eee0ce;text-align:left; }
+.gift-next-steps h3 { margin:0;color:#5b1a2b;font:600 17px var(--font-display); }
+.gift-next-steps ol { margin:12px 0 0;padding-left:22px;color:#745a50;font-size:13px;line-height:1.6; }
+.gift-next-steps li { padding-left:3px;margin:0 0 9px; }
+.gift-next-steps strong { color:#5b1a2b; }
 @media(max-width:800px){.content-wrap{padding:40px 22px 65px}.group-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.dashboard-grid{grid-template-columns:1fr}.dashboard-side{grid-template-columns:1fr 1fr}.organizer-card{grid-column:1/-1}.kindness-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.auth-layout{gap:20px;padding:35px 22px}.auth-aside h2{font-size:34px}}
 @media(max-width:560px){.app-header{height:67px;padding:0 17px}.app-header nav{gap:13px;font-size:11px}.app-header nav>a:first-child{display:none}.content-wrap{padding:34px 17px 55px}.page-heading h1{font-size:42px}.toolbar{align-items:flex-start;flex-direction:column}.toolbar>div{width:100%}.toolbar .button{padding:12px 15px;font-size:11px}.group-grid{grid-template-columns:1fr}.group-card{min-height:175px}.form-card{padding:21px}.two-fields{gap:8px}.dashboard-main{padding:18px}.member-row{gap:7px;flex-wrap:wrap}.member-row>b{flex:1}.member-row>span:nth-last-child(2){margin-left:0}.progress-chip{display:inline-flex}.quick-links{gap:6px}.dashboard-side{grid-template-columns:1fr}.organizer-card{grid-column:auto}.reveal-card{padding:22px;min-height:310px}.kindness-grid{grid-template-columns:1fr 1fr;gap:8px}.kindness-card{min-height:175px;padding:13px}.kindness-card h3{font-size:13px}.auth-layout{display:block;padding:25px 16px}.auth-card{padding:23px}.auth-card h1{font-size:37px}.auth-aside{display:none}.inline-add{align-items:stretch;flex-direction:column}.inline-add .button{align-self:start}}
